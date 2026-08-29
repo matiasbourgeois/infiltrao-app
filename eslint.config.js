@@ -17,6 +17,13 @@ module.exports = defineConfig([
              * warning, para que no se vuelva ruido de fondo.
              */
             "react-hooks/exhaustive-deps": "error",
+
+            /**
+             * Los íconos se importan de a uno por una regla de resolución en
+             * metro.config.js, que ESLint no conoce. TypeScript sí los resuelve,
+             * vía la declaración wildcard en types/lucide-icons.d.ts.
+             */
+            "import/no-unresolved": ["error", { ignore: ["^lucide-react-native/icons/"] }],
         },
     },
 ]);

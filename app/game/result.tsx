@@ -1,4 +1,5 @@
-import { View, Text, ScrollView } from "react-native";
+import { useEffect } from "react";
+import { BackHandler, View, Text, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -30,6 +31,18 @@ export default function ResultScreen() {
     const resetGame = useGameStore((s) => s.resetGame);
     const haptics = useHaptics();
 
+    // La partida terminó: atrás equivale a arrancar otra, no a dejar estado viejo.
+    // Va antes del early return: los hooks tienen que correr en el mismo orden
+    // en cada render.
+    useEffect(() => {
+        const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+            router.dismissAll();
+            useGameStore.getState().resetGame();
+            return true;
+        });
+        return () => subscription.remove();
+    }, []);
+
     if (!ready) return null;
 
     const civilWin = winner === "Civiles";
@@ -38,11 +51,14 @@ export default function ResultScreen() {
 
     const handleNewGame = () => {
         haptics.medium();
-        resetGame();
-        // `replace` desde el fondo del stack dejaba abajo la partida entera:
-        // pantallas montadas, cronómetros vivos y tres toques de "atrás"
-        // fantasma. `dismissAll` desarma el stack de verdad.
+        // Primero navegar y después limpiar: al revés, la pantalla se
+        // re-renderiza un instante con la partida ya borrada.
+        //
+        // `replace` desde acá dejaba abajo la partida entera: pantallas
+        // montadas, cronómetros vivos y toques de "atrás" fantasma.
+        // `dismissAll` desarma el stack de verdad.
         router.dismissAll();
+        resetGame();
     };
 
     return (

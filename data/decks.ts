@@ -517,7 +517,7 @@ export const INITIAL_DECKS: Deck[] = [
             w("Cafayate", "norte"),
             w("Mendoza", "cuyo"),
             w("Aconcagua", "cuyo"),
-            w("Valle de la Luna", "cuyo"),
+            w("Talampaya", "cuyo"),
             w("Mar del Plata", "costa"),
             w("Pinamar", "costa"),
             w("Villa Gesell", "costa"),

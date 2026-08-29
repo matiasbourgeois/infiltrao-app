@@ -11,13 +11,14 @@ import User from "lucide-react-native/icons/user";
 import { COLORS, GRADIENTS } from "../../constants/theme";
 import { MotiView } from "moti";
 import { useHaptics } from "../../hooks/useHaptics";
-import { useGameGuard } from "../../hooks/useGameGuard";
+import { useAbandonGame, useGameGuard } from "../../hooks/useGameGuard";
 import { LinearGradient } from "expo-linear-gradient";
 
 type Step = "handoff" | "hidden" | "shown";
 
 export default function RoleReveal() {
     const ready = useGameGuard("reveal");
+    useAbandonGame();
 
     const players = useGameStore((s) => s.players);
     const currentPlayerIndex = useGameStore((s) => s.currentPlayerIndex);

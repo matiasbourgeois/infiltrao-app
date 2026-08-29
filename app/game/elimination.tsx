@@ -7,7 +7,7 @@ import ShieldAlert from "lucide-react-native/icons/shield-alert";
 import User from "lucide-react-native/icons/user";
 import XCircle from "lucide-react-native/icons/circle-x";
 import { useGameStore } from "../../store/useGameStore";
-import { useGameGuard } from "../../hooks/useGameGuard";
+import { useAbandonGame, useGameGuard } from "../../hooks/useGameGuard";
 import { useHaptics } from "../../hooks/useHaptics";
 import { Button } from "../../components/Button";
 import { COLORS } from "../../constants/theme";
@@ -21,6 +21,7 @@ import { civiliansAlive, impostorsAlive } from "../../game/engine";
  */
 export default function EliminationScreen() {
     const ready = useGameGuard("elimination");
+    useAbandonGame();
 
     const players = useGameStore((s) => s.players);
     const lastEliminatedId = useGameStore((s) => s.lastEliminatedId);

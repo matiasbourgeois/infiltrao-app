@@ -6,7 +6,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { MotiView } from "moti";
 import ShieldAlert from "lucide-react-native/icons/shield-alert";
 import { useGameStore } from "../../store/useGameStore";
-import { useGameGuard } from "../../hooks/useGameGuard";
+import { useAbandonGame, useGameGuard } from "../../hooks/useGameGuard";
 import { useHaptics } from "../../hooks/useHaptics";
 import { Button } from "../../components/Button";
 import { GRADIENTS } from "../../constants/theme";
@@ -20,6 +20,7 @@ import { GRADIENTS } from "../../constants/theme";
  */
 export default function GuessScreen() {
     const ready = useGameGuard("guess");
+    useAbandonGame();
 
     const players = useGameStore((s) => s.players);
     const lastEliminatedId = useGameStore((s) => s.lastEliminatedId);

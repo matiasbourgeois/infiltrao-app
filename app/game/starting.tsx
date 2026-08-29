@@ -6,7 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
 import { useGameStore } from "../../store/useGameStore";
-import { useGameGuard } from "../../hooks/useGameGuard";
+import { useAbandonGame, useGameGuard } from "../../hooks/useGameGuard";
 import { Button } from "../../components/Button";
 
 /** Cuánto esperamos si nadie toca. Antes eran 2s y no alcanzaba ni a leerse. */
@@ -14,6 +14,7 @@ const AUTO_ADVANCE_MS = 6000;
 
 export default function StartingScreen() {
     const ready = useGameGuard(["reveal", "starting"]);
+    useAbandonGame();
 
     const players = useGameStore((s) => s.players);
     const startingPlayerId = useGameStore((s) => s.startingPlayerId);

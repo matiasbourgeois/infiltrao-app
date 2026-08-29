@@ -13,11 +13,12 @@ import { COLORS, GRADIENTS, SHADOWS } from "../../constants/theme";
 import { MotiView } from "moti";
 import { LinearGradient } from "expo-linear-gradient";
 import { useHaptics } from "../../hooks/useHaptics";
-import { useGameGuard } from "../../hooks/useGameGuard";
+import { useAbandonGame, useGameGuard } from "../../hooks/useGameGuard";
 import { alive } from "../../game/engine";
 
 export default function GameRound() {
     const ready = useGameGuard("playing");
+    useAbandonGame();
 
     const players = useGameStore((s) => s.players);
     const timerSeconds = useGameStore((s) => s.timerSeconds);
@@ -160,7 +161,7 @@ export default function GameRound() {
                             size="xl"
                             onPress={() => {
                                 haptics.medium();
-                                router.push("/game/vote");
+                                router.replace("/game/vote");
                             }}
                             icon={<ArrowRight size={24} color="white" />}
                             className="h-20"
