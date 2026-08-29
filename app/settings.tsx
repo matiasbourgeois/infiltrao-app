@@ -89,7 +89,7 @@ export default function Settings() {
                             <Row
                                 icon={<ShieldCheck size={20} color={COLORS.primary.DEFAULT} />}
                                 title="Modo Familiar"
-                                subtitle="Saca del sorteo las palabras subidas de tono"
+                                subtitle="Saca del sorteo lo que no va con chicos en la mesa"
                             >
                                 <Switch
                                     trackColor={{ false: "#E2E8F0", true: COLORS.primary.DEFAULT }}
@@ -150,7 +150,7 @@ export default function Settings() {
                             <PressableRow
                                 icon={<BookOpen size={20} color={COLORS.primary.DEFAULT} />}
                                 title="Cómo se juega"
-                                subtitle="Las reglas completas, en un minuto"
+                                subtitle="Las reglas completas"
                                 onPress={() => {
                                     haptics.light();
                                     router.push("/rules");
@@ -172,9 +172,11 @@ export default function Settings() {
                             <TouchableOpacity
                                 onPress={() => Linking.openURL(SHARE_URL).catch(() => {})}
                                 accessibilityRole="link"
-                                className="mt-3 py-2"
+                                accessibilityLabel="Código fuente"
+                                hitSlop={12}
+                                className="mt-3 py-3 px-6"
                             >
-                                <Text className="text-gray-400 font-bold text-xs">Código fuente</Text>
+                                <Text className="text-gray-500 font-bold text-xs">Código fuente</Text>
                             </TouchableOpacity>
                         </View>
                     </ScrollView>
@@ -187,7 +189,7 @@ export default function Settings() {
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
     return (
         <View className="mb-8">
-            <Text className="text-gray-400 font-black text-[11px] uppercase tracking-[4px] mb-4 px-1">
+            <Text className="text-gray-500 font-black text-[11px] uppercase tracking-[4px] mb-4 px-1">
                 {title}
             </Text>
             <View className="bg-gray-50 rounded-[28px] px-5 py-2 border border-gray-100">{children}</View>
@@ -213,7 +215,7 @@ function Row({
                 <View className="flex-1">
                     <Text className="text-gray-900 font-black text-base">{title}</Text>
                     {subtitle && (
-                        <Text className="text-gray-400 font-medium text-xs mt-0.5 leading-4">{subtitle}</Text>
+                        <Text className="text-gray-500 font-medium text-xs mt-0.5 leading-4">{subtitle}</Text>
                     )}
                 </View>
             </View>

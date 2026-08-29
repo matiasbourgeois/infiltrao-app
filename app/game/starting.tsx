@@ -54,7 +54,7 @@ export default function StartingScreen() {
                         </Text>
                     )}
                     <Text className="text-white/60 text-base font-bold mb-5 tracking-[3px] text-center uppercase">
-                        El debate comienza con
+                        El debate arranca con
                     </Text>
 
                     <Animated.View entering={ZoomIn.delay(200).springify()} className="w-full">
@@ -70,7 +70,7 @@ export default function StartingScreen() {
                     </Animated.View>
 
                     <Text className="text-white/40 text-center mb-10 px-6 leading-6">
-                        Decí una palabra relacionada con la palabra clave. Después sigue el de tu
+                        Decí una palabra relacionada con la clave. Después sigue el de tu
                         izquierda.
                     </Text>
 

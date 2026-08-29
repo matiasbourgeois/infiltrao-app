@@ -9,11 +9,14 @@ import PlusCircle from "lucide-react-native/icons/circle-plus";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import { Deck } from "../types/game";
 import { deckWordCount } from "../data/decks";
+import { useDeckStore } from "../store/useDeckStore";
+import { useSettingsStore } from "../store/useSettingsStore";
 
 interface DeckCardProps {
     deck: Deck | null;
     isPlaceholder?: boolean;
-    onPress: () => void;
+    /** Sin handler la tarjeta se renderiza inerte, no como un botón que no hace nada. */
+    onPress?: () => void;
     isSelected?: boolean;
     variant?: "carousel" | "list";
 }
@@ -27,10 +30,12 @@ export const DeckCard: React.FC<DeckCardProps> = ({
 }) => {
     const haptics = useHaptics();
     const isList = variant === "list";
+    const customDecks = useDeckStore((s) => s.customDecks);
+    const familyMode = useSettingsStore((s) => s.familyMode);
 
     const handlePress = () => {
         haptics.medium();
-        onPress();
+        onPress?.();
     };
 
     if (isPlaceholder) {
@@ -53,15 +58,20 @@ export const DeckCard: React.FC<DeckCardProps> = ({
     if (!deck) return null;
 
     const isImage = deck.icon.startsWith("file://") || deck.icon.startsWith("http");
-    const wordCount = deckWordCount(deck);
+    const wordCount = deckWordCount(deck, customDecks, familyMode);
 
     if (isList) {
+        const Row = onPress ? TouchableOpacity : View;
         return (
-            <TouchableOpacity
-                onPress={handlePress}
-                activeOpacity={0.9}
-                accessibilityRole="button"
-                accessibilityLabel={`${deck.name}, ${wordCount} palabras`}
+            <Row
+                {...(onPress
+                    ? {
+                          onPress: handlePress,
+                          activeOpacity: 0.9,
+                          accessibilityRole: "button" as const,
+                      }
+                    : {})}
+                accessibilityLabel={`${deck.name}, ${wordCount} palabras, dificultad ${deck.difficulty}`}
                 className="w-full h-24"
                 style={styles.card}
             >
@@ -94,7 +104,7 @@ export const DeckCard: React.FC<DeckCardProps> = ({
 
                     <Badge label={deck.difficulty.toUpperCase()} variant="info" size="sm" />
                 </View>
-            </TouchableOpacity>
+            </Row>
         );
     }
 
@@ -158,7 +168,7 @@ export const DeckCard: React.FC<DeckCardProps> = ({
                                     isSelected ? "text-white/60" : "text-primary/60"
                                 }`}
                             >
-                                Categoría
+                                Mazo
                             </Text>
                         </View>
                         <Text

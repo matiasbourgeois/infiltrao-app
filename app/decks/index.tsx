@@ -70,8 +70,8 @@ export default function DecksManager() {
                         <SectionTitle title="Tus mazos" />
                         {customDecks.length === 0 ? (
                             <View className="bg-gray-50 border border-gray-100 rounded-[28px] p-7 mb-4">
-                                <Text className="text-gray-400 font-medium text-sm leading-6 text-center">
-                                    Todavía no creaste ninguno. Podés armar uno con las palabras internas del
+                                <Text className="text-gray-500 font-medium text-sm leading-6 text-center">
+                                    Todavía no creaste ninguno. Podés armar uno con los chistes internos del
                                     grupo — suele ser el mazo que más se juega.
                                 </Text>
                             </View>
@@ -101,7 +101,7 @@ export default function DecksManager() {
                         <SectionTitle title="Mazos incluidos" />
                         {INITIAL_DECKS.filter((d) => d.words.length > 0).map((deck) => (
                             <View key={deck.id} className="w-full mb-3">
-                                <DeckCard deck={deck} isSelected={false} onPress={() => {}} variant="list" />
+                                <DeckCard deck={deck} variant="list" />
                             </View>
                         ))}
                     </ScrollView>

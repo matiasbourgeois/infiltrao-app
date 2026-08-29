@@ -48,6 +48,7 @@ export default function RootLayout() {
                      * los roles de nuevo y arruinar la partida en curso.
                      */}
                     <Stack.Screen name="game/role-reveal" options={{ gestureEnabled: false }} />
+                    <Stack.Screen name="game/starting" options={{ gestureEnabled: false }} />
                     <Stack.Screen name="game/round" options={{ gestureEnabled: false }} />
                     <Stack.Screen name="game/vote" options={{ gestureEnabled: false }} />
                     <Stack.Screen name="game/elimination" options={{ gestureEnabled: false }} />

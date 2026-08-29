@@ -29,7 +29,13 @@ export function useGameGuard(allowed: GamePhase | GamePhase[]): boolean {
     const validOnMount = useRef(hasPlayers && phases.includes(gamePhase));
 
     useEffect(() => {
-        if (!validOnMount.current) router.replace("/");
+        if (validOnMount.current) return;
+        // `replace` desde una ruta de juego reemplaza sólo la de arriba, así que
+        // dejaría [index, index] y el botón de atrás llevaría de la home a la
+        // home. `dismissAll` desarma el stack; si ya estamos en la raíz, no hay
+        // nada que desarmar y `replace` alcanza.
+        if (router.canGoBack()) router.dismissAll();
+        else router.replace("/");
     }, []);
 
     return validOnMount.current;
@@ -56,8 +62,8 @@ export function useAbandonGame() {
                 text: "Abandonar",
                 style: "destructive",
                 onPress: () => {
-                    resetGame();
                     router.dismissAll();
+                    resetGame();
                 },
             },
         ]);

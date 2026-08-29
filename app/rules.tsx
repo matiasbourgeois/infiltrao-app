@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { View, Text, ScrollView, TouchableOpacity } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -24,8 +25,13 @@ export default function RulesScreen() {
     const markIntroSeen = useSettingsStore((s) => s.markIntroSeen);
     const haptics = useHaptics();
 
-    const close = () => {
+    // Se marca al abrir, no al cerrar con el botón: saliendo con el gesto o con
+    // atrás, el cartel de "¿primera vez?" quedaba para siempre en la home.
+    useEffect(() => {
         markIntroSeen();
+    }, [markIntroSeen]);
+
+    const close = () => {
         haptics.light();
         if (router.canGoBack()) router.back();
         else router.replace("/");
@@ -51,7 +57,7 @@ export default function RulesScreen() {
                         <View className="ml-5 flex-1">
                             <Text className="text-4xl font-black text-gray-900 tracking-tighter">Cómo se juega</Text>
                             <Text className="text-primary font-bold text-[11px] uppercase tracking-[4px]">
-                                Dura 5 minutos por partida
+                                Se aprende en un minuto
                             </Text>
                         </View>
                     </View>
@@ -62,7 +68,7 @@ export default function RulesScreen() {
                                 Todos comparten una <Text className="font-black text-primary">palabra secreta</Text>{" "}
                                 — todos menos uno. Ese es el{" "}
                                 <Text className="font-black text-secondary">Infiltrao</Text>, y no tiene ni idea de
-                                cuál es. El resto tiene que descubrirlo antes de que él descubra la palabra.
+                                cuál es. El resto tiene que descubrirlo y votarlo antes de quedarse sin mayoría.
                             </Text>
                         </View>
 
@@ -76,7 +82,7 @@ export default function RulesScreen() {
                             n={2}
                             icon={<MessageCircle size={20} color={COLORS.primary.DEFAULT} />}
                             title="Ronda de pistas"
-                            body="Empieza el jugador que marca la app y siguen por la izquierda. Cada uno dice UNA sola palabra relacionada con la clave, sin repetir las que ya dijeron."
+                            body="Empieza el jugador que marca la app, y después sigue el de su izquierda. Cada uno dice UNA sola palabra relacionada con la clave, sin repetir las que ya dijeron."
                         />
                         <Step
                             n={3}
@@ -98,12 +104,13 @@ export default function RulesScreen() {
                         />
 
                         <View className="bg-gray-50 border border-gray-100 rounded-[28px] p-6 mt-2">
-                            <Text className="text-gray-400 font-black text-[10px] uppercase tracking-[3px] mb-2">
+                            <Text className="text-gray-500 font-black text-[10px] uppercase tracking-[3px] mb-2">
                                 Consejo
                             </Text>
                             <Text className="text-gray-500 font-medium leading-6 text-sm">
                                 El primero en hablar la tiene más difícil que el último: cuantas más pistas
-                                escuchaste, más fácil es esconderte. Por eso el que abre nunca es el Infiltrao.
+                                escuchaste, más fácil es esconderte. Si te toca abrir, no te la juegues con
+                                una pista rebuscada.
                             </Text>
                         </View>
                     </ScrollView>

@@ -1,4 +1,7 @@
 import { Deck, Player, PlayerRole, VoteOutcome, Winner, Word } from "../types/game";
+import { MIX_DECK_ID } from "../data/decks";
+
+export { MIX_DECK_ID };
 
 /**
  * Reglas del juego, como funciones puras.
@@ -51,16 +54,25 @@ export function recommendedImpostors(playerCount: number): number {
     return playerCount >= 8 ? 2 : 1;
 }
 
+/** Las duraciones que ofrece la pantalla de configuración. */
+export const DURATION_OPTIONS = [60, 90, 120, 150, 180, 240] as const;
+
 /**
  * Duración de la ronda según cuánta gente tiene que hablar.
  *
  * Dos minutos fijos daban 12 segundos por cabeza en una mesa de 10 y 40 en una
  * de 3. Unos 20 segundos por jugador es lo que hace que todos alcancen a decir
  * su palabra sin que sobre tiempo muerto.
+ *
+ * El resultado se ajusta a una de las opciones ofrecidas: si no, con 7, 8 o 10
+ * jugadores la sugerencia no coincidía con ningún chip y la fila entera se veía
+ * sin nada seleccionado.
  */
 export function recommendedDuration(playerCount: number): number {
     const raw = playerCount * 20;
-    return Math.min(240, Math.max(60, Math.round(raw / 30) * 30));
+    return DURATION_OPTIONS.reduce((best, option) =>
+        Math.abs(option - raw) < Math.abs(best - raw) ? option : best
+    );
 }
 
 // ------------------------------------------------------------------ palabras
@@ -79,8 +91,6 @@ export interface WordPoolOptions {
     usedWords?: readonly string[];
 }
 
-export const MIX_DECK_ID = "deck_mix";
-
 /**
  * Construye el pool del sorteo.
  *
@@ -90,15 +100,28 @@ export const MIX_DECK_ID = "deck_mix";
 export function buildWordPool({ deck, allDecks, familyMode, usedWords = [] }: WordPoolOptions): Word[] {
     const source =
         deck.id === MIX_DECK_ID
-            ? allDecks.filter((d) => d.id !== MIX_DECK_ID).flatMap((d) => playableWords(d, familyMode))
+            ? allDecks
+                  .filter((d) => d.id !== MIX_DECK_ID)
+                  // Los mazos que sólo funcionan si toda la mesa comparte un
+                  // contexto quedan afuera del Mix: ahí no hay forma de avisar,
+                  // y al que no reconoce la palabra lo votan por dar una pista
+                  // mala.
+                  .filter((d) => !d.audience)
+                  .flatMap((d) => playableWords(d, familyMode))
             : playableWords(deck, familyMode);
 
     // El Mix junta mazos que comparten palabras (Fernet está en Barrio y en
     // Córdoba). Sin deduplicar, esas salen al doble de frecuencia que el resto.
+    //
+    // Cuando la misma palabra aparece en dos mazos, nos quedamos con la que
+    // tenga grupo semántico: si no, el Mix —que es el mazo por defecto— pierde
+    // justamente el balanceo que evita que salgan siempre palabras del mismo
+    // grupo, según qué mazo venga primero en la lista.
     const unique = new Map<string, Word>();
     for (const word of source) {
         const key = word.text.toLowerCase();
-        if (!unique.has(key)) unique.set(key, word);
+        const seen = unique.get(key);
+        if (!seen || (!seen.cluster && word.cluster)) unique.set(key, word);
     }
     const all = [...unique.values()];
 

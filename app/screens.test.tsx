@@ -92,6 +92,7 @@ function render(Component: React.ComponentType) {
 
 beforeEach(() => {
     jest.clearAllMocks();
+    mockRouter.canGoBack.mockReturnValue(true);
     useGameStore.getState().stopTimer();
     useGameStore.setState({
         currentDeck: null,
@@ -176,7 +177,21 @@ describe("la guarda de fase", () => {
         // no haya puesto nada adentro.
         const root = tree.toJSON() as renderer.ReactTestRendererJSON;
         expect(root.children).toBeNull();
-        expect(mockRouter.replace).toHaveBeenCalledWith("/");
+
+        // Con stack por detrás hay que desarmarlo entero: un `replace` desde una
+        // ruta de juego reemplaza sólo la de arriba y deja [index, index], así
+        // que el botón de atrás llevaría de la home a la home.
+        expect(mockRouter.dismissAll).toHaveBeenCalled();
+        expect(mockRouter.replace).not.toHaveBeenCalled();
         act(() => tree.unmount());
+    });
+
+    it("usa replace si ya está en la raíz del stack", () => {
+        mockRouter.canGoBack.mockReturnValue(false);
+        const tree = render(Round);
+        expect(mockRouter.replace).toHaveBeenCalledWith("/");
+        expect(mockRouter.dismissAll).not.toHaveBeenCalled();
+        act(() => tree.unmount());
+        mockRouter.canGoBack.mockReturnValue(true);
     });
 });

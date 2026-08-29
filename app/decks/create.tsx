@@ -1,5 +1,16 @@
 import { useMemo, useState } from "react";
-import { View, Text, TouchableOpacity, ScrollView, TextInput, Image, Alert, Platform, KeyboardAvoidingView } from "react-native";
+import {
+    View,
+    Text,
+    TouchableOpacity,
+    ScrollView,
+    TextInput,
+    Image,
+    Alert,
+    Platform,
+    KeyboardAvoidingView,
+    Switch,
+} from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDeckStore } from "../../store/useDeckStore";
 import { router, useLocalSearchParams } from "expo-router";
@@ -57,6 +68,11 @@ export default function CreateDeck() {
 
     const [name, setName] = useState(editing?.name ?? "");
     const [icon, setIcon] = useState(editing?.icon ?? "✨");
+    // A nivel mazo y no palabra por palabra: es una sola decisión y quien arma
+    // un mazo de chistes internos sabe de entrada si va o no con chicos.
+    const [familyFriendly, setFamilyFriendly] = useState(
+        editing ? editing.words.every((word) => word.family) : true
+    );
     // Cada palabra lleva una clave estable: con `key={index}`, borrar una del
     // medio hacía que el foco y el texto en composición migraran de fila.
     const [rows, setRows] = useState<{ key: string; text: string }[]>(() =>
@@ -93,7 +109,7 @@ export default function CreateDeck() {
 
         const words: Word[] = [...unique].map((text) => {
             const original = filled.find((t) => t.toLowerCase() === text) ?? text;
-            return { text: original, family: true };
+            return { text: original, family: familyFriendly };
         });
 
         if (editing) {
@@ -156,7 +172,7 @@ export default function CreateDeck() {
                             </TouchableOpacity>
                             <View className="ml-5">
                                 <Text className="text-4xl font-black text-gray-900 tracking-tighter">
-                                    {editing ? "Editar" : "Creador"}
+                                    {editing ? "Editar" : "Mazo nuevo"}
                                 </Text>
                                 <Text className="text-primary font-bold text-[11px] uppercase tracking-[4px]">
                                     {editing ? "Tu mazo" : "Diseñá tu mazo"}
@@ -198,7 +214,7 @@ export default function CreateDeck() {
                                         <TextInput
                                             className="text-2xl font-black text-gray-900 border-b-2 border-primary/20 pb-2"
                                             placeholder="Ej: Cosas del grupo"
-                                            placeholderTextColor="#CBD5E1"
+                                            placeholderTextColor="#94A3B8"
                                             value={name}
                                             onChangeText={setName}
                                             maxLength={24}
@@ -214,11 +230,27 @@ export default function CreateDeck() {
                                             Consejo
                                         </Text>
                                     </View>
-                                    <Text className="text-gray-400 font-medium text-xs leading-5">
+                                    <Text className="text-gray-500 font-medium text-xs leading-5">
                                         Usá palabras concretas y que no se parezcan entre sí. Si dos palabras del
                                         mazo se explican con la misma pista, el Infiltrao zafa sin saber nada.
                                     </Text>
                                 </View>
+                            </View>
+
+                            <View className="bg-gray-50 rounded-[28px] border border-gray-100 px-6 py-5 mb-7 flex-row items-center justify-between">
+                                <View className="flex-1 mr-4">
+                                    <Text className="text-gray-900 font-black text-base">Apto para chicos</Text>
+                                    <Text className="text-gray-500 font-medium text-xs leading-5 mt-0.5">
+                                        Si lo apagás, el mazo no sale cuando el Modo Familiar está activado.
+                                    </Text>
+                                </View>
+                                <Switch
+                                    trackColor={{ false: "#E2E8F0", true: COLORS.primary.DEFAULT }}
+                                    thumbColor="#FFFFFF"
+                                    value={familyFriendly}
+                                    onValueChange={setFamilyFriendly}
+                                    accessibilityLabel="Apto para chicos"
+                                />
                             </View>
 
                             <View className="mb-5 px-1 flex-row justify-between items-center">
@@ -246,7 +278,7 @@ export default function CreateDeck() {
                                         <TextInput
                                             className="flex-1 text-lg font-bold text-gray-900 py-2"
                                             placeholder="Escribí una palabra…"
-                                            placeholderTextColor="#E2E8F0"
+                                            placeholderTextColor="#94A3B8"
                                             value={row.text}
                                             onChangeText={(text) =>
                                                 setRows((prev) =>
@@ -277,14 +309,14 @@ export default function CreateDeck() {
 
                             {hasDupes && (
                                 <Text className="text-red-500 font-bold text-xs leading-5 mb-3 px-2">
-                                    Hay palabras repetidas. Sacá las de más para que no salga dos veces la misma.
+                                    Hay palabras repetidas. Sacá las repetidas.
                                 </Text>
                             )}
 
                             <TouchableOpacity
                                 onPress={() => {
                                     haptics.light();
-                                    setRows((prev) => [...prev, { key: `w${Date.now()}`, text: "" }]);
+                                    setRows((prev) => [...prev, { key: `w${Date.now()}-${prev.length}`, text: "" }]);
                                 }}
                                 accessibilityRole="button"
                                 accessibilityLabel="Agregar palabra"

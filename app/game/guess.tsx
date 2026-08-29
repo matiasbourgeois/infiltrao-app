@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { View, Text, TextInput, KeyboardAvoidingView, Platform } from "react-native";
+import { useRef, useState } from "react";
+import { Alert, View, Text, TextInput, KeyboardAvoidingView, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -28,12 +28,14 @@ export default function GuessScreen() {
     const haptics = useHaptics();
 
     const [guess, setGuess] = useState("");
+    // La navegación es diferida, así que el botón sigue vivo un commit más.
+    const submitted = useRef(false);
 
     if (!ready) return null;
 
     const caught = players.find((p) => p.id === lastEliminatedId);
 
-    const handleSubmit = () => {
+    const submit = () => {
         const correct = submitGuess(guess);
         if (correct) haptics.success();
         else haptics.error();
@@ -41,6 +43,32 @@ export default function GuessScreen() {
         // El store ya decidió si la partida terminó o si sigue.
         const phase = useGameStore.getState().gamePhase;
         router.replace(phase === "result" ? "/game/result" : "/game/elimination");
+    };
+
+    /**
+     * Pasar sin arriesgar cierra la partida, así que se confirma.
+     *
+     * Es el momento más dramático del juego y estaba a un pulgar de terminarse:
+     * el botón mandaba una respuesta vacía derecho a resolver.
+     */
+    const handleSubmit = () => {
+        if (submitted.current) return;
+        if (guess.trim()) {
+            submitted.current = true;
+            submit();
+            return;
+        }
+        Alert.alert("¿Paso sin arriesgar?", "Si no arriesgás, se resuelve la partida sin tu intento.", [
+            { text: "Sigo pensando", style: "cancel" },
+            {
+                text: "Paso",
+                style: "destructive",
+                onPress: () => {
+                    submitted.current = true;
+                    submit();
+                },
+            },
+        ]);
     };
 
     return (
@@ -74,7 +102,7 @@ export default function GuessScreen() {
                                 <Text className="text-white font-black text-center text-lg leading-7 mb-2">
                                     Última chance
                                 </Text>
-                                <Text className="text-white/80 font-medium text-center text-sm leading-6 mb-6">
+                                <Text className="text-white/90 font-medium text-center text-sm leading-6 mb-6">
                                     Si adivinás la palabra clave, les robás la partida. Pasale el celular
                                     sólo a {caught?.name ?? "quien cayó"}.
                                 </Text>

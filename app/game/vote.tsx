@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View, Text, TouchableOpacity, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useGameStore } from "../../store/useGameStore";
@@ -24,13 +24,17 @@ export default function GameVote() {
     const haptics = useHaptics();
 
     const [selectedId, setSelectedId] = useState<number | null>(null);
+    // La navegación es diferida, así que el botón sigue vivo un commit más y un
+    // segundo voto volvería a sumar el punto de la partida.
+    const voted = useRef(false);
 
     if (!ready) return null;
 
     const inPlay = alive(players);
 
     const handleConfirm = () => {
-        if (selectedId === null) return;
+        if (selectedId === null || voted.current) return;
+        voted.current = true;
         haptics.heavy();
         const outcome = castVote(selectedId);
         // La pantalla siguiente la decide el resultado del voto, no la pantalla.
@@ -48,7 +52,7 @@ export default function GameVote() {
                     <View className="mb-8 flex-row items-center justify-between">
                         <View className="flex-1 mr-3">
                             <Text className="text-4xl font-black text-gray-900 tracking-tighter">Votación</Text>
-                            <Text className="text-secondary font-black text-[11px] uppercase tracking-[4px]">
+                            <Text className="text-secondary-dark font-black text-[11px] uppercase tracking-[4px]">
                                 {roundNumber > 1 ? `Ronda ${roundNumber} · ` : ""}¿Quién es el Infiltrao?
                             </Text>
                         </View>
@@ -59,7 +63,7 @@ export default function GameVote() {
 
                     <ScrollView showsVerticalScrollIndicator={false} className="flex-1" contentContainerStyle={{ paddingBottom: 24 }}>
                         <View className="bg-gray-50 p-6 rounded-[32px] border border-gray-100 mb-7">
-                            <Text className="text-gray-500 font-medium leading-6">
+                            <Text className="text-gray-600 font-medium leading-6">
                                 Debatan y elijan a un sospechoso.{" "}
                                 <Text className="font-black text-gray-700">Se elimina uno por ronda.</Text> El
                                 Pueblo gana cuando no quede ningún Infiltrao; los Infiltraos ganan cuando

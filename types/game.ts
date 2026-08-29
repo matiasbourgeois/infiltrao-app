@@ -43,7 +43,6 @@ export type GamePhase =
     | "reveal"
     | "starting"
     | "playing"
-    | "voting"
     | "elimination"
     | "guess"
     | "result";

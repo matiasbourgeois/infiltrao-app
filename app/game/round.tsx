@@ -14,15 +14,18 @@ import { MotiView } from "moti";
 import { LinearGradient } from "expo-linear-gradient";
 import { useHaptics } from "../../hooks/useHaptics";
 import { useAbandonGame, useGameGuard } from "../../hooks/useGameGuard";
+import { useKeepAwake } from "expo-keep-awake";
 import { alive } from "../../game/engine";
 
 export default function GameRound() {
     const ready = useGameGuard("playing");
     useAbandonGame();
+    // El celular queda sobre la mesa haciendo de reloj: si se apaga la
+    // pantalla, alguien tiene que desbloquearlo para ver cuánto queda.
+    useKeepAwake();
 
     const players = useGameStore((s) => s.players);
     const timerSeconds = useGameStore((s) => s.timerSeconds);
-    const timerRunning = useGameStore((s) => s.timerRunning);
     const roundNumber = useGameStore((s) => s.roundNumber);
     const startingPlayerId = useGameStore((s) => s.startingPlayerId);
     const haptics = useHaptics();
@@ -120,21 +123,21 @@ export default function GameRound() {
                                 <View className="w-10 h-10 rounded-2xl bg-primary/10 items-center justify-center">
                                     <HelpCircle size={20} color={COLORS.primary.DEFAULT} />
                                 </View>
-                                <Text className="text-gray-900 text-xl font-black tracking-tight ml-3">Cómo va</Text>
+                                <Text className="text-gray-900 text-xl font-black tracking-tight ml-3">Cómo sigue</Text>
                             </View>
-                            <Text className="text-gray-500 font-medium leading-6">
+                            <Text className="text-gray-600 font-medium leading-6">
                                 Cada uno dice <Text className="font-black text-gray-700">una sola palabra</Text>{" "}
                                 relacionada con la clave, sin repetir las que ya dijeron. El{" "}
-                                <Text className="text-secondary font-black">Infiltrao</Text> no la conoce y tiene
+                                <Text className="text-secondary-dark font-black">Infiltrao</Text> no la conoce y tiene
                                 que disimular. Cuando termine la vuelta, debatan y voten.
                             </Text>
                         </View>
 
                         <View className="mb-8">
                             <Text className="text-2xl font-black text-gray-900 tracking-tight mb-2">
-                                ¿Te olvidaste tu palabra?
+                                ¿Te olvidaste la palabra?
                             </Text>
-                            <Text className="text-gray-400 font-medium text-sm mb-5 leading-5">
+                            <Text className="text-gray-500 font-medium text-sm mb-5 leading-5">
                                 Tocá tu nombre. Te va a pedir que confirmes que sos vos antes de mostrarte
                                 nada.
                             </Text>
@@ -169,7 +172,7 @@ export default function GameRound() {
 
                     <View className="pb-10 pt-4">
                         <Button
-                            label={timerRunning ? "IR A VOTACIÓN" : "VOTAR AHORA"}
+                            label="IR A VOTAR"
                             variant="secondary"
                             size="xl"
                             onPress={() => {
@@ -199,7 +202,7 @@ export default function GameRound() {
                     >
                         {!peekConfirmed ? (
                             <>
-                                <Text className="text-gray-400 font-black text-[11px] uppercase tracking-[4px] mb-2">
+                                <Text className="text-gray-500 font-black text-[11px] uppercase tracking-[4px] mb-2">
                                     Confirmá que sos
                                 </Text>
                                 <Text
@@ -209,8 +212,11 @@ export default function GameRound() {
                                 >
                                     {peekPlayer?.name.toUpperCase()}
                                 </Text>
-                                <Text className="text-gray-400 font-medium text-center text-sm leading-5 mb-8 px-2">
-                                    Si no sos vos, no toques. Vas a ver su rol y su palabra.
+                                {/* Antes esto decía "vas a ver su rol y su
+                                    palabra", o sea que le anunciaba el premio a
+                                    quien estuviera tocando el nombre de otro. */}
+                                <Text className="text-gray-500 font-medium text-center text-sm leading-5 mb-8 px-2">
+                                    Si no sos vos, cancelá. La mesa te está viendo.
                                 </Text>
                                 <View className="w-full">
                                     <Button
@@ -223,46 +229,49 @@ export default function GameRound() {
                                         }}
                                     />
                                 </View>
-                                <TouchableOpacity onPress={closePeek} className="mt-5 py-2" accessibilityRole="button">
-                                    <Text className="text-gray-400 font-black text-xs uppercase tracking-[3px]">
+                                <TouchableOpacity
+                                    onPress={closePeek}
+                                    className="mt-5 py-3 px-6"
+                                    hitSlop={12}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Cancelar"
+                                >
+                                    <Text className="text-gray-500 font-black text-xs uppercase tracking-[3px]">
                                         Cancelar
                                     </Text>
                                 </TouchableOpacity>
                             </>
                         ) : (
                             <>
-                                <Text className="text-gray-400 font-black text-[11px] uppercase tracking-[4px] mb-6">
-                                    Tu rol
+                                {/*
+                                 * Los dos roles comparten cromática, tamaño y
+                                 * forma. Antes el civil era un bloque violeta y
+                                 * el infiltrado uno ámbar: no hacía falta leer
+                                 * nada, y esta pantalla se abre en plena mesa,
+                                 * no con el celular entre las manos.
+                                 *
+                                 * Al infiltrado tampoco le hace falta que le
+                                 * repitan que lo es: lo que vino a buscar acá es
+                                 * la palabra, y él no tiene.
+                                 */}
+                                <Text className="text-gray-500 font-black text-[11px] uppercase tracking-[4px] mb-6">
+                                    Tu palabra
                                 </Text>
 
-                                {peekPlayer?.role === "Civil" ? (
-                                    <View className="bg-primary w-full py-7 px-4 rounded-[32px] items-center justify-center border-b-8 border-primary-dark">
-                                        <Text className="text-white/60 font-black text-[10px] uppercase tracking-widest mb-2">
-                                            Palabra clave
-                                        </Text>
+                                <View className="w-full rounded-[32px] overflow-hidden">
+                                    <LinearGradient
+                                        colors={GRADIENTS.primary}
+                                        style={{ paddingVertical: 30, paddingHorizontal: 16, alignItems: "center" }}
+                                    >
                                         <Text
                                             className="text-4xl font-black text-white tracking-tighter text-center"
                                             numberOfLines={1}
                                             adjustsFontSizeToFit
                                         >
-                                            {peekPlayer?.secretWord?.toUpperCase()}
+                                            {peekPlayer?.secretWord?.toUpperCase() ?? "NO TENÉS"}
                                         </Text>
-                                    </View>
-                                ) : (
-                                    <View className="w-full rounded-[32px] overflow-hidden">
-                                        <LinearGradient
-                                            colors={GRADIENTS.secondary}
-                                            style={{ paddingVertical: 28, alignItems: "center" }}
-                                        >
-                                            <Text className="text-white font-black text-3xl tracking-tighter">
-                                                SOS EL INFILTRAO
-                                            </Text>
-                                            <Text className="text-white/80 mt-2 font-bold text-xs uppercase tracking-widest">
-                                                No sabés la palabra
-                                            </Text>
-                                        </LinearGradient>
-                                    </View>
-                                )}
+                                    </LinearGradient>
+                                </View>
 
                                 <View className="w-full mt-8">
                                     <Button label="LISTO, TAPAR" size="xl" className="h-16" onPress={closePeek} />

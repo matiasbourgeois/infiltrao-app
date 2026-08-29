@@ -75,21 +75,33 @@ export const useDeckStore = create<DeckStore>()(
                 }),
         }),
         {
-            name: "infiltrao-decks",
+            // La clave tiene que seguir siendo la de la v0.
+            //
+            // Renombrarla dejaba la migración de abajo inalcanzable: zustand lee
+            // la clave que se le da, así que en una app actualizada no había
+            // nada en la clave nueva, el store arrancaba vacío y los mazos del
+            // usuario quedaban huérfanos en la vieja para siempre.
+            name: "deck-storage",
             storage: createJSONStorage(() => AsyncStorage),
             version: 1,
             /**
-             * La v0 guardaba `words` como `string[]` y no tenía `usedWords`.
-             * Sin esto, los mazos que el usuario ya se había creado se rompían
-             * al abrir la app nueva.
+             * La v0 guardaba `words` como `string[]` y no tenía `usedWords`,
+             * y su tipo `Difficulty` además aceptaba los nombres en inglés.
              */
             migrate: (persisted, version) => {
                 type Persisted = { customDecks?: Deck[]; usedWords?: Record<string, string[]> };
                 const state = (persisted ?? {}) as Persisted;
                 if (version >= 1) return state;
 
+                const DIFFICULTY: Record<string, Deck["difficulty"]> = {
+                    Easy: "Fácil",
+                    Medium: "Medio",
+                    Hard: "Difícil",
+                };
+
                 const customDecks = (state.customDecks ?? []).map((deck) => ({
                     ...deck,
+                    difficulty: DIFFICULTY[deck.difficulty as string] ?? deck.difficulty ?? "Medio",
                     words: (deck.words as unknown as (string | Deck["words"][number])[]).map((word) =>
                         typeof word === "string" ? { text: word, family: true } : word
                     ),

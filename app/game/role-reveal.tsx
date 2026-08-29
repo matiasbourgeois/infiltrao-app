@@ -6,8 +6,6 @@ import { Button } from "../../components/Button";
 import { router } from "expo-router";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
 import Fingerprint from "lucide-react-native/icons/fingerprint-pattern";
-import ShieldAlert from "lucide-react-native/icons/shield-alert";
-import User from "lucide-react-native/icons/user";
 import { COLORS, GRADIENTS } from "../../constants/theme";
 import { MotiView } from "moti";
 import { useHaptics } from "../../hooks/useHaptics";
@@ -149,7 +147,7 @@ function Handoff({
     return (
         <View className="flex-1 justify-center items-center">
             <MotiView from={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="w-full items-center">
-                <Text className="text-gray-400 font-black text-[11px] uppercase tracking-[4px] mb-4">
+                <Text className="text-gray-500 font-black text-[11px] uppercase tracking-[4px] mb-4">
                     Pasale el celular a
                 </Text>
                 <Text
@@ -159,7 +157,7 @@ function Handoff({
                 >
                     {name.toUpperCase()}
                 </Text>
-                <Text className="text-gray-400 font-bold text-xs mb-12">
+                <Text className="text-gray-500 font-bold text-xs mb-12">
                     Jugador {index + 1} de {total}
                 </Text>
 
@@ -167,8 +165,8 @@ function Handoff({
                     <Button label={`SOY ${name.toUpperCase()}`} size="xl" onPress={onReady} className="h-20" />
                 </View>
 
-                <Text className="text-gray-400 font-medium text-xs text-center mt-8 px-8 leading-5">
-                    Que nadie más mire la pantalla hasta que la tapes.
+                <Text className="text-gray-500 font-medium text-xs text-center mt-8 px-8 leading-5">
+                    Que nadie más mire la pantalla hasta que pases el celu.
                 </Text>
             </MotiView>
         </View>
@@ -199,7 +197,7 @@ function HiddenCard({ onReveal }: { onReveal: () => void }) {
                     TOCÁ PARA{"\n"}REVELAR
                 </Text>
                 <View className="mt-6 px-6 bg-gray-50 py-2.5 rounded-2xl">
-                    <Text className="text-gray-400 text-center font-bold text-[11px]">
+                    <Text className="text-gray-500 text-center font-bold text-[11px]">
                         SÓLO VOS PODÉS VER ESTO
                     </Text>
                 </View>
@@ -211,71 +209,57 @@ function HiddenCard({ onReveal }: { onReveal: () => void }) {
 /**
  * La carta revelada.
  *
- * Los dos roles comparten exactamente la misma cromática. Antes el infiltrado
- * era ámbar y el civil violeta, a sangre completa y 400px de alto: no hacía
- * falta leer nada para saber el rol del que estaba mirando.
+ * Las dos versiones son idénticas en color, forma, ícono y masa visual: mismo
+ * gradiente, mismo panel blanco del mismo tamaño, mismo bloque de texto abajo.
+ *
+ * No alcanza con igualar el color. Antes el civil tenía un panel blanco grande
+ * con la palabra y el infiltrado un bloque oscuro con instrucciones: desde el
+ * otro lado de la mesa no se lee, se ve *rectángulo claro = civil, rectángulo
+ * oscuro = infiltrao*. Por lo mismo el ícono es el mismo para los dos, y el
+ * rótulo de arriba no cambia de largo según el rol.
  */
 function RoleCard({ isImpostor, secretWord }: { isImpostor: boolean; secretWord: string | null }) {
     return (
         <MotiView from={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="w-full">
             <View className="w-full rounded-[48px] overflow-hidden min-h-[400px]">
-                <LinearGradient
-                    colors={GRADIENTS.primary}
-                    style={{ position: "absolute", inset: 0 }}
-                />
+                <LinearGradient colors={GRADIENTS.primary} style={{ position: "absolute", inset: 0 }} />
                 <View className="p-10 items-center justify-center flex-1">
                     <MotiView
                         from={{ scale: 0 }}
                         animate={{ scale: 1 }}
                         transition={{ type: "spring", damping: 12 }}
-                        className="bg-white/20 p-6 rounded-full mb-4"
+                        className="bg-white/20 p-6 rounded-full mb-5"
                     >
-                        {isImpostor ? <ShieldAlert size={60} color="white" /> : <User size={60} color="white" />}
+                        <Fingerprint size={60} color="white" />
                     </MotiView>
 
-                    <Text className="text-white/70 font-black uppercase tracking-[5px] text-[11px] mb-1">
-                        Tu rol secreto es
-                    </Text>
-                    <Text
-                        className="text-white text-6xl font-black mb-8 tracking-tighter text-center"
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                    >
-                        {isImpostor ? "INFILTRAO" : "PUEBLO"}
+                    <Text className="text-white/70 font-black uppercase tracking-[5px] text-[11px] mb-3">
+                        Tu palabra clave
                     </Text>
 
-                    <View className="w-full h-[1px] bg-white/20 mb-8 rounded-full" />
+                    <View className="bg-white w-full py-6 px-4 rounded-[32px] items-center justify-center border-b-8 border-gray-100 min-h-[92px]">
+                        <Text
+                            className="text-4xl font-black text-primary tracking-tighter text-center"
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                        >
+                            {isImpostor ? "NO TENÉS" : secretWord?.toUpperCase()}
+                        </Text>
+                    </View>
 
-                    {isImpostor ? (
-                        <View className="bg-black/20 p-6 rounded-[28px] border border-white/20 w-full">
-                            <Text className="text-white font-black text-center text-lg leading-7">
-                                No sabés la palabra.
+                    <View className="bg-black/20 px-5 py-4 rounded-[24px] border border-white/20 w-full mt-5 min-h-[104px] justify-center">
+                        {isImpostor ? (
+                            <Text className="text-white/90 font-bold text-center text-sm leading-6">
+                                Sos el Infiltrao. Escuchá las pistas, disimulá y tratá de deducirla. Si te
+                                votan, te queda una última chance de arriesgarla y robarles la partida.
                             </Text>
-                            <Text className="text-white/80 font-bold text-center text-sm leading-6 mt-2">
-                                Escuchá las pistas, disimulá y tratá de deducirla. Si te votan, tenés
-                                una última chance de arriesgarla y robarles la partida.
+                        ) : (
+                            <Text className="text-white/90 font-bold text-center text-sm leading-6">
+                                En tu turno decí una palabra relacionada, pero no tan obvia. Si votan al
+                                Infiltrao, todavía puede arriesgar la palabra y robarles la partida.
                             </Text>
-                        </View>
-                    ) : (
-                        <View className="items-center w-full">
-                            <Text className="text-white/60 font-black uppercase tracking-widest text-[11px] mb-3">
-                                Palabra clave
-                            </Text>
-                            <View className="bg-white w-full py-6 px-4 rounded-[32px] items-center justify-center border-b-8 border-gray-100">
-                                <Text
-                                    className="text-4xl font-black text-primary tracking-tighter text-center"
-                                    numberOfLines={1}
-                                    adjustsFontSizeToFit
-                                >
-                                    {secretWord?.toUpperCase()}
-                                </Text>
-                            </View>
-                            <Text className="text-white/70 font-bold text-center text-xs leading-5 mt-4 px-2">
-                                En tu turno decí una palabra relacionada. Pero no tan obvia: si el
-                                Infiltrao la adivina, ganan ellos.
-                            </Text>
-                        </View>
-                    )}
+                        )}
+                    </View>
                 </View>
             </View>
         </MotiView>

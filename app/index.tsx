@@ -108,7 +108,7 @@ export default function Home() {
                             <View className="flex-1">
                                 <Text className="text-3xl font-black text-gray-900 tracking-tighter">INFILTRAO</Text>
                                 <Text className="text-primary font-bold text-[10px] uppercase tracking-[3px]">
-                                    El juego del pueblo
+                                    Encontrá al Infiltrao
                                 </Text>
                             </View>
                         </View>
@@ -181,10 +181,12 @@ export default function Home() {
                         <TouchableOpacity
                             onPress={() => router.push("/decks")}
                             accessibilityRole="button"
-                            className="mt-5 items-center py-2"
+                            accessibilityLabel="Mis mazos"
+                            hitSlop={12}
+                            className="mt-4 items-center py-3"
                         >
-                            <Text className="text-gray-400 font-black text-xs uppercase tracking-[4px]">
-                                Gestionar mazos
+                            <Text className="text-gray-500 font-black text-xs uppercase tracking-[4px]">
+                                Mis mazos
                             </Text>
                         </TouchableOpacity>
                     </View>

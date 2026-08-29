@@ -23,10 +23,15 @@ import Users from "lucide-react-native/icons/users";
 import { COLORS, GRADIENTS } from "../../constants/theme";
 import { useHaptics } from "../../hooks/useHaptics";
 import { LinearGradient } from "expo-linear-gradient";
-import { duplicateNames, maxImpostorsFor, MAX_PLAYERS, MIN_PLAYERS } from "../../game/engine";
+import {
+    DURATION_OPTIONS,
+    duplicateNames,
+    maxImpostorsFor,
+    MAX_PLAYERS,
+    MIN_PLAYERS,
+} from "../../game/engine";
 
 const PLAYER_OPTIONS = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
-const DURATION_OPTIONS = [60, 90, 120, 180, 240];
 
 export default function GameSetup() {
     const playerCount = useGameStore((s) => s.playerCount);
@@ -110,7 +115,8 @@ export default function GameSetup() {
                                 accessibilityRole="button"
                                 accessibilityLabel="Volver"
                                 hitSlop={10}
-                                className="w-12 h-12 bg-white rounded-2xl items-center justify-center border border-gray-100"
+                                style={{ width: 48, height: 48 }}
+                                className="bg-white rounded-2xl items-center justify-center border border-gray-100"
                             >
                                 <ChevronLeft size={24} color={COLORS.gray[900]} />
                             </TouchableOpacity>
@@ -245,9 +251,9 @@ export default function GameSetup() {
                                     })}
                                 </View>
                                 {maxImpostors < 2 && (
-                                    <Text className="text-gray-400 font-medium text-xs leading-5 mt-3 px-1">
-                                        Con {playerCount} jugadores, dos Infiltraos serían mayoría y el Pueblo no
-                                        podría ganar. Se habilita desde 7.
+                                    <Text className="text-gray-500 font-medium text-xs leading-5 mt-3 px-1">
+                                        Con {playerCount} jugadores, dos Infiltraos ganan demasiado rápido: con sacar
+                                        a uno o dos del Pueblo ya empatan. Se habilita desde 7.
                                     </Text>
                                 )}
                             </Section>
@@ -280,7 +286,7 @@ export default function GameSetup() {
                                         </TouchableOpacity>
                                     ))}
                                 </View>
-                                <Text className="text-gray-400 font-medium text-xs leading-5 mt-3 px-1">
+                                <Text className="text-gray-500 font-medium text-xs leading-5 mt-3 px-1">
                                     Sugerido para {playerCount} jugadores: unos 20 segundos por cabeza.
                                 </Text>
                             </Section>
@@ -304,7 +310,7 @@ export default function GameSetup() {
                                                 <TextInput
                                                     className="flex-1 text-lg font-bold text-gray-800"
                                                     placeholder={`Jugador ${index + 1}`}
-                                                    placeholderTextColor="#CBD5E1"
+                                                    placeholderTextColor="#94A3B8"
                                                     value={name}
                                                     onChangeText={(text) => updateName(index, text)}
                                                     maxLength={14}
@@ -318,8 +324,8 @@ export default function GameSetup() {
                                     <View className="flex-row items-start mt-3 px-1">
                                         <AlertTriangle size={14} color="#DC2626" />
                                         <Text className="text-red-500 font-bold text-xs leading-5 ml-2 flex-1">
-                                            Hay nombres repetidos. En la votación aparecerían dos tarjetas
-                                            iguales y no se sabría a quién estás votando.
+                                            Hay nombres repetidos: en la votación van a aparecer dos tarjetas iguales
+                                            y no van a saber a quién están votando.
                                         </Text>
                                     </View>
                                 )}

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, View, Text, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -22,43 +22,63 @@ import { GRADIENTS } from "../../constants/theme";
 export default function ResultScreen() {
     const ready = useGameGuard("result");
 
-    const players = useGameStore((s) => s.players);
-    const winner = useGameStore((s) => s.winner);
-    const secretWord = useGameStore((s) => s.secretWord);
-    const lastGuessWasRight = useGameStore((s) => s.lastGuessWasRight);
-    const scores = useGameStore((s) => s.scores);
-    const gamesPlayed = useGameStore((s) => s.gamesPlayed);
     const resetGame = useGameStore((s) => s.resetGame);
+    const startGame = useGameStore((s) => s.startGame);
     const haptics = useHaptics();
 
-    // La partida terminó: atrás equivale a arrancar otra, no a dejar estado viejo.
-    // Va antes del early return: los hooks tienen que correr en el mismo orden
-    // en cada render.
+    /**
+     * El parte de la partida se congela al montar.
+     *
+     * `dismissAll` y `replace` no navegan: encolan la acción y el router la
+     * despacha en un efecto. Entre eso y `resetGame()`, la pantalla alcanzaba a
+     * re-renderizarse con la partida ya borrada, y el encabezado pasaba de
+     * "¡GANÓ EL PUEBLO!" a "¡GANÓ EL INFILTRAO!" con calavera, justo a la
+     * salida.
+     */
+    const [snapshot] = useState(() => {
+        const { players, winner, secretWord, lastGuessWasRight } = useGameStore.getState();
+        return {
+            civilWin: winner === "Civiles",
+            secretWord,
+            guessedRight: lastGuessWasRight === true,
+            impostors: players.filter((p) => p.role === "Impostor"),
+        };
+    });
+
+    const [ranking] = useState(() => [...useGameStore.getState().scores].sort((a, b) => b.points - a.points));
+    const [gamesPlayed] = useState(() => useGameStore.getState().gamesPlayed);
+
+    const leaving = useRef(false);
+
+    const goHome = useCallback(() => {
+        if (leaving.current) return;
+        leaving.current = true;
+        router.dismissAll();
+        resetGame();
+    }, [resetGame]);
+
+    // La partida terminó: atrás equivale a volver al inicio, no a dejar estado
+    // viejo dando vueltas. Va antes del early return: los hooks tienen que
+    // correr en el mismo orden en cada render.
     useEffect(() => {
         const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-            router.dismissAll();
-            useGameStore.getState().resetGame();
+            goHome();
             return true;
         });
         return () => subscription.remove();
-    }, []);
+    }, [goHome]);
 
     if (!ready) return null;
 
-    const civilWin = winner === "Civiles";
-    const impostors = players.filter((p) => p.role === "Impostor");
-    const ranking = [...scores].sort((a, b) => b.points - a.points);
+    const { civilWin, secretWord, guessedRight, impostors } = snapshot;
 
-    const handleNewGame = () => {
-        haptics.medium();
-        // Primero navegar y después limpiar: al revés, la pantalla se
-        // re-renderiza un instante con la partida ya borrada.
-        //
-        // `replace` desde acá dejaba abajo la partida entera: pantallas
-        // montadas, cronómetros vivos y toques de "atrás" fantasma.
-        // `dismissAll` desarma el stack de verdad.
-        router.dismissAll();
-        resetGame();
+    /** Revancha de verdad: mismo mazo, misma mesa, un solo toque. */
+    const handleRematch = () => {
+        if (leaving.current) return;
+        leaving.current = true;
+        haptics.success();
+        if (startGame()) router.replace("/game/role-reveal");
+        else goHome();
     };
 
     return (
@@ -88,17 +108,21 @@ export default function ResultScreen() {
                             {civilWin ? <Trophy size={56} color="white" /> : <Skull size={56} color="white" />}
                         </View>
 
-                        <Text className="text-gray-400 font-black text-[11px] uppercase tracking-[4px] mb-2">
+                        <Text className="text-gray-500 font-black text-[11px] uppercase tracking-[4px] mb-2">
                             Resultado final
                         </Text>
                         <Text
                             className={`text-5xl font-black text-center tracking-tighter ${
-                                civilWin ? "text-primary" : "text-secondary"
+                                civilWin ? "text-primary" : "text-secondary-dark"
                             }`}
                             numberOfLines={1}
                             adjustsFontSizeToFit
                         >
-                            {civilWin ? "¡GANÓ EL PUEBLO!" : "¡GANÓ EL INFILTRAO!"}
+                            {civilWin
+                                ? "¡GANÓ EL PUEBLO!"
+                                : impostors.length === 1
+                                  ? "¡GANÓ EL INFILTRAO!"
+                                  : "¡GANARON LOS INFILTRAOS!"}
                         </Text>
                     </MotiView>
 
@@ -109,7 +133,7 @@ export default function ResultScreen() {
                         className="mb-5"
                     >
                         <View className="bg-white border border-gray-100 rounded-[32px] p-7 items-center">
-                            <Text className="text-gray-400 font-black text-[10px] uppercase tracking-[3px] mb-3">
+                            <Text className="text-gray-500 font-black text-[10px] uppercase tracking-[3px] mb-3">
                                 La palabra era
                             </Text>
                             <Text
@@ -129,12 +153,12 @@ export default function ResultScreen() {
                         className="mb-5"
                     >
                         <View className="bg-white border border-gray-100 rounded-[32px] p-7">
-                            <Text className="text-gray-400 font-black text-[10px] uppercase tracking-[3px] mb-4 text-center">
+                            <Text className="text-gray-500 font-black text-[10px] uppercase tracking-[3px] mb-4 text-center">
                                 {impostors.length === 1 ? "El Infiltrao era" : "Los Infiltraos eran"}
                             </Text>
                             <View className="flex-row flex-wrap justify-center" style={{ gap: 8 }}>
                                 {impostors.map((p) => (
-                                    <View key={p.id} className="bg-secondary/10 px-5 py-3 rounded-2xl">
+                                    <View key={p.id} className="bg-secondary/15 px-5 py-3 rounded-2xl">
                                         <Text className="text-secondary-dark font-black text-lg">{p.name}</Text>
                                     </View>
                                 ))}
@@ -142,16 +166,18 @@ export default function ResultScreen() {
                         </View>
                     </MotiView>
 
-                    {lastGuessWasRight && (
+                    {guessedRight && (
                         <MotiView
                             from={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             transition={{ delay: 550 }}
                             className="mb-5"
                         >
-                            <View className="bg-secondary/10 border border-secondary/20 rounded-[28px] px-6 py-5">
+                            <View className="bg-secondary/15 border border-secondary/30 rounded-[28px] px-6 py-5">
                                 <Text className="text-secondary-dark font-black text-center text-sm leading-6">
-                                    Lo descubrieron, pero adivinó la palabra y se llevó la partida igual.
+                                    {impostors.length === 1
+                                        ? "Lo descubrieron, pero adivinó la palabra y se llevó la partida igual."
+                                        : "Lo descubrieron, pero adivinó la palabra y se llevaron la partida igual."}
                                 </Text>
                             </View>
                         </MotiView>
@@ -165,7 +191,7 @@ export default function ResultScreen() {
                             className="mb-8"
                         >
                             <View className="bg-white border border-gray-100 rounded-[32px] p-7">
-                                <Text className="text-gray-400 font-black text-[10px] uppercase tracking-[3px] mb-4 text-center">
+                                <Text className="text-gray-500 font-black text-[10px] uppercase tracking-[3px] mb-4 text-center">
                                     Marcador · {gamesPlayed} {gamesPlayed === 1 ? "partida" : "partidas"}
                                 </Text>
                                 {ranking.map((row, i) => (
@@ -175,10 +201,7 @@ export default function ResultScreen() {
                                             i < ranking.length - 1 ? "border-b border-gray-50" : ""
                                         }`}
                                     >
-                                        <Text
-                                            className="font-bold text-gray-700 flex-1 mr-3"
-                                            numberOfLines={1}
-                                        >
+                                        <Text className="font-bold text-gray-700 flex-1 mr-3" numberOfLines={1}>
                                             {row.name}
                                         </Text>
                                         <Text
@@ -198,7 +221,16 @@ export default function ResultScreen() {
                         animate={{ opacity: 1, translateY: 0 }}
                         transition={{ delay: 800 }}
                     >
-                        <Button label="OTRA PARTIDA" size="xl" onPress={handleNewGame} className="h-20" />
+                        {/* Antes esto decía "OTRA PARTIDA" y te dejaba en la home,
+                            con el mazo y los nombres para volver a cargar. */}
+                        <Button label="REVANCHA" size="xl" onPress={handleRematch} className="h-20" />
+                        <Button
+                            label="VOLVER AL INICIO"
+                            size="lg"
+                            variant="ghost"
+                            onPress={goHome}
+                            className="mt-3"
+                        />
                     </MotiView>
                 </ScrollView>
             </SafeAreaView>

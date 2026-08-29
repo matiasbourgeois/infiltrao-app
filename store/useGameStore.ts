@@ -9,6 +9,7 @@ import {
     pickSecretWord,
     pickStartingPlayer,
     recommendedDuration,
+    recommendedImpostors,
     resolveGuess,
 } from "../game/engine";
 import { useDeckStore } from "./useDeckStore";
@@ -28,6 +29,8 @@ interface GameState {
     timerDuration: number;
     /** El usuario eligió una duración a mano y no queremos pisársela. */
     timerDurationTouched: boolean;
+    /** Ídem para la cantidad de infiltraos. */
+    impostorCountTouched: boolean;
 
     // --- partida en curso ---
     players: Player[];
@@ -96,10 +99,11 @@ const namesFor = (count: number, names: string[]) =>
 export const useGameStore = create<GameState>((set, get) => ({
     currentDeck: null,
     playerCount: 5,
-    impostorCount: 1,
+    impostorCount: recommendedImpostors(5),
     playerNames: [],
     timerDuration: recommendedDuration(5),
     timerDurationTouched: false,
+    impostorCountTouched: false,
 
     players: [],
     secretWord: null,
@@ -126,13 +130,21 @@ export const useGameStore = create<GameState>((set, get) => ({
             playerCount: count,
             // Los dos selectores eran independientes, así que se podía armar una
             // mesa de 3 con 2 infiltraos: dos mentirosos contra un solo civil.
-            impostorCount: clampImpostors(count, state.impostorCount),
+            //
+            // Si el usuario no tocó la cantidad, seguimos la sugerencia: una
+            // mesa de 10 con un solo infiltrado es una adivinanza a ciegas.
+            impostorCount: state.impostorCountTouched
+                ? clampImpostors(count, state.impostorCount)
+                : clampImpostors(count, recommendedImpostors(count)),
             playerNames: namesFor(count, state.playerNames),
             timerDuration: state.timerDurationTouched ? state.timerDuration : recommendedDuration(count),
         })),
 
     setImpostorCount: (count) =>
-        set((state) => ({ impostorCount: clampImpostors(state.playerCount, count) })),
+        set((state) => ({
+            impostorCount: clampImpostors(state.playerCount, count),
+            impostorCountTouched: true,
+        })),
 
     setPlayerNames: (names) => set({ playerNames: names }),
 
@@ -280,7 +292,9 @@ export const useGameStore = create<GameState>((set, get) => ({
             const { timerEndsAt, timerSeconds } = get();
             if (timerEndsAt === null) return;
 
-            const remaining = Math.max(0, Math.round((timerEndsAt - Date.now()) / 1000));
+            // `ceil` y no `round`: con `round`, el reloj llegaba a 0:00 medio
+            // segundo antes de que se acabara el tiempo.
+            const remaining = Math.max(0, Math.ceil((timerEndsAt - Date.now()) / 1000));
             // Sólo escribimos cuando el número mostrado cambia: escribir en cada
             // tick notifica a todos los suscriptores del store aunque nada cambie.
             if (remaining !== timerSeconds) set({ timerSeconds: remaining });
