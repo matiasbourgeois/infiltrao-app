@@ -1,8 +1,9 @@
 import React from "react";
-import { View, ViewProps, Platform } from "react-native";
+import { View, ViewProps } from "react-native";
 import { MotiView } from "moti";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { SHADOWS } from "../constants/theme";
 
 function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
@@ -20,21 +21,17 @@ export const Card: React.FC<CardProps> = ({
     className,
     animate = true,
     delay = 0,
+    style,
     ...props
 }) => {
     const content = (
         <View
-            className={cn(
-                "bg-white rounded-[32px] p-6 shadow-premium border border-white/20",
-                className
-            )}
-            style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.9)',
-                ...Platform.select({
-                    android: { elevation: 8 },
-                    ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 10 }
-                })
-            }}
+            // El fondo va en las clases, no inline: NativeWind ordena los
+            // estilos inline por encima de las clases, así que un
+            // `backgroundColor` acá descartaba en silencio cualquier `bg-*` que
+            // le pasara quien usa el componente.
+            className={cn("bg-white rounded-[32px] p-6 border border-white/20", className)}
+            style={[SHADOWS.soft, style]}
             {...props}
         >
             {children}
@@ -47,12 +44,7 @@ export const Card: React.FC<CardProps> = ({
         <MotiView
             from={{ opacity: 0, scale: 0.9, translateY: 20 }}
             animate={{ opacity: 1, scale: 1, translateY: 0 }}
-            transition={{
-                type: "spring",
-                damping: 20,
-                stiffness: 100,
-                delay
-            }}
+            transition={{ type: "spring", damping: 20, stiffness: 100, delay }}
             className="w-full"
         >
             {content}

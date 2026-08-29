@@ -1,137 +1,181 @@
-import React from "react";
-import { View, Text, TouchableOpacity, ScrollView, Switch, Linking, StyleSheet } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView, Switch, Linking, Share, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { ChevronLeft, Share2, MessageSquare, Twitter, Instagram, Crown, ShieldCheck, Zap } from "lucide-react-native";
-import { COLORS, GRADIENTS } from "../constants/theme";
-import { MotiView } from "moti";
+import Constants from "expo-constants";
+import BookOpen from "lucide-react-native/icons/book-open";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import RotateCcw from "lucide-react-native/icons/rotate-ccw";
+import Share2 from "lucide-react-native/icons/share-2";
+import ShieldCheck from "lucide-react-native/icons/shield-check";
+import Zap from "lucide-react-native/icons/zap";
+import { COLORS } from "../constants/theme";
 import { LinearGradient } from "expo-linear-gradient";
 import { useHaptics } from "../hooks/useHaptics";
-import { useDeckStore } from "../store/useDeckStore";
 import { useSettingsStore } from "../store/useSettingsStore";
+import { useDeckStore } from "../store/useDeckStore";
+import { useGameStore } from "../store/useGameStore";
+
+const SHARE_URL = "https://github.com/matiasbourgeois/infiltrao-app";
 
 export default function Settings() {
-    const { isPremium, setPremium } = useDeckStore();
-    const { hapticsEnabled, familyMode, toggleHaptics, toggleFamilyMode } = useSettingsStore();
-    const haptics = useHaptics();
+    const hapticsEnabled = useSettingsStore((s) => s.hapticsEnabled);
+    const familyMode = useSettingsStore((s) => s.familyMode);
+    const toggleHaptics = useSettingsStore((s) => s.toggleHaptics);
+    const toggleFamilyMode = useSettingsStore((s) => s.toggleFamilyMode);
 
-    const handleTogglePremium = () => {
-        haptics.success();
-        setPremium(!isPremium);
+    const forgetUsedWords = useDeckStore((s) => s.forgetUsedWords);
+    const resetSession = useGameStore((s) => s.resetSession);
+    const gamesPlayed = useGameStore((s) => s.gamesPlayed);
+
+    const haptics = useHaptics();
+    const version = Constants.expoConfig?.version ?? "1.0.0";
+
+    const handleShare = async () => {
+        haptics.light();
+        try {
+            await Share.share({
+                message: `Jugá al Infiltrao, el juego del pueblo. ${SHARE_URL}`,
+            });
+        } catch {
+            // El usuario canceló el share sheet.
+        }
+    };
+
+    const handleResetWords = () => {
+        Alert.alert(
+            "Reiniciar palabras",
+            "La app evita repetir las palabras que ya salieron. Esto borra esa memoria y todos los mazos vuelven a estar completos.",
+            [
+                { text: "Cancelar", style: "cancel" },
+                {
+                    text: "Reiniciar",
+                    style: "destructive",
+                    onPress: () => {
+                        forgetUsedWords();
+                        haptics.success();
+                    },
+                },
+            ]
+        );
     };
 
     return (
         <View className="flex-1 bg-white">
-            <LinearGradient colors={['#FDFCFE', '#FFFFFF']} className="absolute inset-0" />
+            <LinearGradient colors={["#FDFCFE", "#FFFFFF"]} style={{ position: "absolute", inset: 0 }} />
 
             <SafeAreaView className="flex-1">
-                <View className="flex-1 px-6 pt-6">
-                    {/* Header */}
-                    <View className="flex-row items-center mb-10">
+                <View className="flex-1 px-7 pt-6">
+                    <View className="flex-row items-center mb-8">
                         <TouchableOpacity
-                            onPress={() => { haptics.light(); router.back(); }}
-                            className="w-12 h-12 bg-white rounded-2xl shadow-xl items-center justify-center border border-gray-100"
+                            onPress={() => {
+                                haptics.light();
+                                if (router.canGoBack()) router.back();
+                                else router.replace("/");
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel="Volver"
+                            hitSlop={10}
+                            style={{ width: 48, height: 48 }}
+                            className="bg-white rounded-2xl items-center justify-center border border-gray-100"
                         >
                             <ChevronLeft size={24} color={COLORS.gray[900]} />
                         </TouchableOpacity>
-                        <Text className="ml-6 text-4xl font-black text-gray-900 tracking-tighter">Ajustes</Text>
+                        <Text className="ml-5 text-4xl font-black text-gray-900 tracking-tighter">Ajustes</Text>
                     </View>
 
-                    <ScrollView showsVerticalScrollIndicator={false} className="flex-1">
-                        {/* Premium Card */}
-                        <MotiView
-                            from={{ opacity: 0, scale: 0.9 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            style={styles.premiumCardContainer}
-                        >
-                            <LinearGradient
-                                colors={GRADIENTS.primary}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 1 }}
-                                style={styles.premiumCard}
+                    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
+                        <Group title="Juego">
+                            <Row
+                                icon={<ShieldCheck size={20} color={COLORS.primary.DEFAULT} />}
+                                title="Modo Familiar"
+                                subtitle="Saca del sorteo las palabras subidas de tono"
                             >
-                                <View className="flex-row justify-between items-start">
-                                    <View>
-                                        <View className="bg-white/20 self-start px-3 py-1 rounded-full mb-3">
-                                            <Text className="text-white font-black text-[10px] uppercase tracking-widest">
-                                                {isPremium ? "ACTIVADO" : "LIMITED EDITION"}
-                                            </Text>
-                                        </View>
-                                        <Text className="text-white text-3xl font-black mb-2 tracking-tighter">INFILTRAO PRO</Text>
-                                        <Text className="text-white/70 font-medium text-xs max-w-[180px]">
-                                            Desbloqueá mazos ilimitados y sacá las publicidades.
-                                        </Text>
-                                    </View>
-                                    <MotiView
-                                        animate={{ rotate: ['0deg', '10deg', '-10deg', '0deg'] }}
-                                        transition={{ loop: true, duration: 3000, type: 'timing' }}
-                                    >
-                                        <Crown size={64} color="white" opacity={0.3} />
-                                    </MotiView>
-                                </View>
+                                <Switch
+                                    trackColor={{ false: "#E2E8F0", true: COLORS.primary.DEFAULT }}
+                                    thumbColor="#FFFFFF"
+                                    value={familyMode}
+                                    onValueChange={() => {
+                                        haptics.light();
+                                        toggleFamilyMode();
+                                    }}
+                                    accessibilityLabel="Modo Familiar"
+                                />
+                            </Row>
 
-                                <TouchableOpacity
-                                    onPress={handleTogglePremium}
-                                    activeOpacity={0.9}
-                                    className="bg-white mt-8 py-4 rounded-3xl items-center shadow-2xl"
-                                >
-                                    <Text className="text-primary font-black uppercase tracking-widest">
-                                        {isPremium ? "DISFRUTAR PRO" : "VOLVERTE DIOS"}
-                                    </Text>
-                                </TouchableOpacity>
-                            </LinearGradient>
-                        </MotiView>
+                            <Divider />
 
-                        {/* Settings Groups */}
-                        <View className="mt-10">
-                            <Text className="text-gray-400 font-black text-xs uppercase tracking-[4px] mb-6">GENERAL</Text>
+                            <Row
+                                icon={<Zap size={20} color={COLORS.primary.DEFAULT} />}
+                                title="Vibración"
+                                subtitle="Respuesta táctil al tocar"
+                            >
+                                <Switch
+                                    trackColor={{ false: "#E2E8F0", true: COLORS.primary.DEFAULT }}
+                                    thumbColor="#FFFFFF"
+                                    value={hapticsEnabled}
+                                    onValueChange={() => {
+                                        haptics.light();
+                                        toggleHaptics();
+                                    }}
+                                    accessibilityLabel="Vibración"
+                                />
+                            </Row>
+                        </Group>
 
-                            <View className="bg-gray-50 rounded-[32px] p-6 border border-gray-100 mb-8">
-                                <View className="flex-row items-center justify-between py-2 mb-4">
-                                    <View className="flex-row items-center">
-                                        <View className="bg-white p-3 rounded-2xl shadow-sm mr-4">
-                                            <Zap size={20} color={COLORS.primary.DEFAULT} />
-                                        </View>
-                                        <Text className="text-gray-900 font-black text-lg">Haptics (Vibración)</Text>
-                                    </View>
-                                    <Switch
-                                        trackColor={{ false: "#E2E8F0", true: COLORS.primary.DEFAULT }}
-                                        thumbColor="#FFFFFF"
-                                        value={hapticsEnabled}
-                                        onValueChange={() => { haptics.light(); toggleHaptics(); }}
+                        <Group title="Partidas">
+                            <PressableRow
+                                icon={<RotateCcw size={20} color={COLORS.primary.DEFAULT} />}
+                                title="Reiniciar palabras usadas"
+                                subtitle="Volvé a habilitar todas las palabras de todos los mazos"
+                                onPress={handleResetWords}
+                            />
+                            {gamesPlayed > 0 && (
+                                <>
+                                    <Divider />
+                                    <PressableRow
+                                        icon={<RotateCcw size={20} color={COLORS.gray[500]} />}
+                                        title="Borrar el marcador"
+                                        subtitle={`${gamesPlayed} ${gamesPlayed === 1 ? "partida jugada" : "partidas jugadas"} en esta sesión`}
+                                        onPress={() => {
+                                            resetSession();
+                                            haptics.success();
+                                        }}
                                     />
-                                </View>
+                                </>
+                            )}
+                        </Group>
 
-                                <View className="w-full h-[1px] bg-gray-200/50 mb-4" />
+                        <Group title="Ayuda">
+                            <PressableRow
+                                icon={<BookOpen size={20} color={COLORS.primary.DEFAULT} />}
+                                title="Cómo se juega"
+                                subtitle="Las reglas completas, en un minuto"
+                                onPress={() => {
+                                    haptics.light();
+                                    router.push("/rules");
+                                }}
+                            />
+                            <Divider />
+                            <PressableRow
+                                icon={<Share2 size={20} color={COLORS.primary.DEFAULT} />}
+                                title="Compartir la app"
+                                subtitle="Pasásela al grupo"
+                                onPress={handleShare}
+                            />
+                        </Group>
 
-                                <View className="flex-row items-center justify-between py-2">
-                                    <View className="flex-row items-center">
-                                        <View className="bg-white p-3 rounded-2xl shadow-sm mr-4">
-                                            <ShieldCheck size={20} color={COLORS.primary.DEFAULT} />
-                                        </View>
-                                        <Text className="text-gray-900 font-black text-lg">Modo Familiar</Text>
-                                    </View>
-                                    <Switch
-                                        trackColor={{ false: "#E2E8F0", true: COLORS.primary.DEFAULT }}
-                                        thumbColor="#FFFFFF"
-                                        value={familyMode}
-                                        onValueChange={() => { haptics.light(); toggleFamilyMode(); }}
-                                    />
-                                </View>
-                            </View>
-
-                            <Text className="text-gray-400 font-black text-xs uppercase tracking-[4px] mb-6">COMUNIDAD</Text>
-
-                            <View className="flex-row flex-wrap justify-between">
-                                <SocialButton icon={<Instagram size={24} color="#E4405F" />} label="Instagram" url="https://instagram.com/infiltrao.app" />
-                                <SocialButton icon={<Twitter size={24} color="#1DA1F2" />} label="Twitter" url="https://twitter.com/infiltrao_app" />
-                                <SocialButton icon={<Share2 size={24} color={COLORS.primary.DEFAULT} />} label="Compartir" url="https://infiltrao.app" />
-                                <SocialButton icon={<MessageSquare size={24} color="#25D366" />} label="Soporte" url="mailto:hola@infiltrao.app" />
-                            </View>
-                        </View>
-
-                        <View className="items-center py-12">
-                            <Text className="text-gray-300 font-bold text-[10px] uppercase tracking-[5px]">INFILTRAO v1.0 - ALPHA</Text>
+                        <View className="items-center py-8">
+                            <Text className="text-gray-300 font-bold text-[11px] uppercase tracking-[4px]">
+                                Infiltrao v{version}
+                            </Text>
+                            <TouchableOpacity
+                                onPress={() => Linking.openURL(SHARE_URL).catch(() => {})}
+                                accessibilityRole="link"
+                                className="mt-3 py-2"
+                            >
+                                <Text className="text-gray-400 font-bold text-xs">Código fuente</Text>
+                            </TouchableOpacity>
                         </View>
                     </ScrollView>
                 </View>
@@ -140,30 +184,64 @@ export default function Settings() {
     );
 }
 
-function SocialButton({ icon, label, url }: { icon: React.ReactNode, label: string, url?: string }) {
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+    return (
+        <View className="mb-8">
+            <Text className="text-gray-400 font-black text-[11px] uppercase tracking-[4px] mb-4 px-1">
+                {title}
+            </Text>
+            <View className="bg-gray-50 rounded-[28px] px-5 py-2 border border-gray-100">{children}</View>
+        </View>
+    );
+}
+
+function Row({
+    icon,
+    title,
+    subtitle,
+    children,
+}: {
+    icon: React.ReactNode;
+    title: string;
+    subtitle?: string;
+    children?: React.ReactNode;
+}) {
+    return (
+        <View className="flex-row items-center justify-between py-4">
+            <View className="flex-row items-center flex-1 mr-3">
+                <View className="bg-white p-3 rounded-2xl mr-4 border border-gray-100">{icon}</View>
+                <View className="flex-1">
+                    <Text className="text-gray-900 font-black text-base">{title}</Text>
+                    {subtitle && (
+                        <Text className="text-gray-400 font-medium text-xs mt-0.5 leading-4">{subtitle}</Text>
+                    )}
+                </View>
+            </View>
+            {children}
+        </View>
+    );
+}
+
+function PressableRow(props: {
+    icon: React.ReactNode;
+    title: string;
+    subtitle?: string;
+    onPress: () => void;
+}) {
     return (
         <TouchableOpacity
-            className="w-[48%] bg-white border border-gray-100 p-6 rounded-[32px] items-center mb-4 shadow-sm"
-            onPress={() => {
-                Linking.openURL(url || "https://instagram.com").catch(() => { });
-            }}
+            onPress={props.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={props.title}
+            activeOpacity={0.7}
         >
-            <View className="mb-3">{icon}</View>
-            <Text className="text-gray-900 font-black text-xs uppercase tracking-widest">{label}</Text>
+            <Row icon={props.icon} title={props.title} subtitle={props.subtitle}>
+                <ChevronRight size={18} color={COLORS.gray[300]} />
+            </Row>
         </TouchableOpacity>
     );
 }
 
-const styles = StyleSheet.create({
-    premiumCardContainer: {
-        shadowColor: COLORS.primary.DEFAULT,
-        shadowOffset: { width: 0, height: 20 },
-        shadowOpacity: 0.3,
-        shadowRadius: 30,
-        elevation: 15,
-    },
-    premiumCard: {
-        padding: 32,
-        borderRadius: 48,
-    }
-});
+function Divider() {
+    return <View className="h-[1px] bg-gray-200/60 ml-16" />;
+}

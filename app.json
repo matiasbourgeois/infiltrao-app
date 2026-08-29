@@ -11,25 +11,33 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F5F5F5"
+      "backgroundColor": "#F5F3FF"
     },
     "ios": {
+      "bundleIdentifier": "com.matiasbourgeois.infiltrao",
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#7C3AED"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "Ycom.matiasbourgeois.infiltrao"
+      "package": "com.matiasbourgeois.infiltrao"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-system-ui",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Elegí una foto de tu galería para usarla como ícono de tu mazo."
+        }
+      ]
     ],
     "extra": {
       "router": {},

@@ -1,158 +1,309 @@
 import { create } from "zustand";
-import { Deck, Player, PlayerRoleString } from "../types/game";
+import { Deck, GamePhase, Player, VoteOutcome, Winner } from "../types/game";
 import { INITIAL_DECKS } from "../data/decks";
+import {
+    applyVote,
+    buildWordPool,
+    clampImpostors,
+    dealRoles,
+    pickSecretWord,
+    pickStartingPlayer,
+    recommendedDuration,
+    resolveGuess,
+} from "../game/engine";
+import { useDeckStore } from "./useDeckStore";
+import { useSettingsStore } from "./useSettingsStore";
+
+export interface SessionScore {
+    name: string;
+    points: number;
+}
 
 interface GameState {
+    // --- configuración ---
     currentDeck: Deck | null;
     playerCount: number;
     impostorCount: number;
-    players: Player[];
     playerNames: string[];
-    gamePhase: "config" | "reveal" | "playing" | "result";
-    currentPlayerIndex: number;
-    timerSeconds: number;
     timerDuration: number;
-    winner: "Civiles" | "Impostor" | null;
-    startingPlayerName: string | null;
+    /** El usuario eligió una duración a mano y no queremos pisársela. */
+    timerDurationTouched: boolean;
 
+    // --- partida en curso ---
+    players: Player[];
+    secretWord: string | null;
+    gamePhase: GamePhase;
+    currentPlayerIndex: number;
+    roundNumber: number;
+    startingPlayerId: number | null;
+    lastEliminatedId: number | null;
+    lastGuessWasRight: boolean | null;
+    winner: Winner | null;
+
+    // --- cronómetro ---
+    timerSeconds: number;
+    timerEndsAt: number | null;
+    timerRunning: boolean;
+
+    // --- sesión ---
+    scores: SessionScore[];
+    gamesPlayed: number;
+
+    // --- acciones de configuración ---
     setDeck: (deck: Deck) => void;
     setPlayerCount: (count: number) => void;
     setImpostorCount: (count: number) => void;
     setPlayerNames: (names: string[]) => void;
     setTimerDuration: (duration: number) => void;
 
-    startGame: (customDecks?: Deck[]) => void;
+    // --- acciones de partida ---
+    startGame: () => boolean;
     nextPlayer: () => void;
-    finishReveal: () => void;
-    decrementTimer: () => void;
-    setWinner: (winner: "Civiles" | "Impostor") => void;
+    beginRound: () => void;
+    castVote: (playerId: number) => VoteOutcome;
+    submitGuess: (guess: string) => boolean;
+    nextRound: () => void;
     resetGame: () => void;
+    resetSession: () => void;
+
+    // --- cronómetro ---
+    startTimer: () => void;
+    stopTimer: () => void;
 }
+
+/**
+ * El intervalo vive a nivel de módulo, no dentro de un componente.
+ *
+ * Antes lo tenía la pantalla de ronda, y como el stack de navegación nunca
+ * desmonta las pantallas de abajo, cada partida dejaba un intervalo más vivo:
+ * en la segunda partida el reloj bajaba al doble de velocidad. Con un único
+ * dueño eso no puede volver a pasar por más veces que se monte la pantalla.
+ */
+let tickHandle: ReturnType<typeof setInterval> | null = null;
+
+/** Nombres por defecto cuando el usuario no completó ninguno. */
+const namesFor = (count: number, names: string[]) =>
+    Array.from({ length: count }, (_, i) => names[i] ?? "");
 
 export const useGameStore = create<GameState>((set, get) => ({
     currentDeck: null,
-    playerCount: 3,
+    playerCount: 5,
     impostorCount: 1,
-    players: [],
     playerNames: [],
+    timerDuration: recommendedDuration(5),
+    timerDurationTouched: false,
+
+    players: [],
+    secretWord: null,
     gamePhase: "config",
     currentPlayerIndex: 0,
-    timerSeconds: 120, // Default to 2 minutes now
-    timerDuration: 120, // Default to 2 minutes now
+    roundNumber: 1,
+    startingPlayerId: null,
+    lastEliminatedId: null,
+    lastGuessWasRight: null,
     winner: null,
-    startingPlayerName: null,
 
-    setDeck: (deck: Deck) => set({ currentDeck: deck }),
-    setPlayerCount: (count: number) => set({ playerCount: count }),
-    setImpostorCount: (count: number) => set({ impostorCount: count }),
-    setPlayerNames: (names: string[]) => set({ playerNames: names }),
-    setTimerDuration: (duration: number) => set({ timerDuration: duration, timerSeconds: duration }),
+    timerSeconds: recommendedDuration(5),
+    timerEndsAt: null,
+    timerRunning: false,
 
-    startGame: (customDecks) => {
-        const { currentDeck, playerCount, impostorCount, playerNames, timerDuration } = get();
-        if (!currentDeck) return;
+    scores: [],
+    gamesPlayed: 0,
 
-        // --- WORD SELECTION LOGIC ---
-        let allWords: string[] = [];
+    setDeck: (deck) => set({ currentDeck: deck }),
 
-        if (currentDeck.id === "deck_mix") {
-            // Add words from initial decks (excluding the mix deck itself if it were in there)
-            INITIAL_DECKS.forEach((d) => {
-                if (d.id !== "deck_mix") allWords.push(...d.words);
-            });
-            // Add words from custom decks
-            if (customDecks) {
-                customDecks.forEach((d) => allWords.push(...d.words));
-            }
-        } else {
-            allWords = [...currentDeck.words];
-        }
+    setPlayerCount: (count) =>
+        set((state) => ({
+            playerCount: count,
+            // Los dos selectores eran independientes, así que se podía armar una
+            // mesa de 3 con 2 infiltraos: dos mentirosos contra un solo civil.
+            impostorCount: clampImpostors(count, state.impostorCount),
+            playerNames: namesFor(count, state.playerNames),
+            timerDuration: state.timerDurationTouched ? state.timerDuration : recommendedDuration(count),
+        })),
 
-        // Shuffle words pool
-        for (let i = allWords.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [allWords[i], allWords[j]] = [allWords[j], allWords[i]];
-        }
+    setImpostorCount: (count) =>
+        set((state) => ({ impostorCount: clampImpostors(state.playerCount, count) })),
 
-        // Limit to 30 words if it's the mix deck
-        const finalWordsPool = currentDeck.id === "deck_mix" ? allWords.slice(0, 30) : allWords;
-        const secretWord = finalWordsPool[Math.floor(Math.random() * finalWordsPool.length)];
+    setPlayerNames: (names) => set({ playerNames: names }),
 
-        // --- ROLE ASSIGNMENT LOGIC (Fisher-Yates) ---
-        const roles: PlayerRoleString[] = [];
-        // Fill roles array
-        for (let i = 0; i < playerCount; i++) {
-            roles.push(i < impostorCount ? "Impostor" : "Civil");
-        }
+    setTimerDuration: (duration) => set({ timerDuration: duration, timerDurationTouched: true }),
 
-        // Shuffle roles array
-        for (let i = roles.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [roles[i], roles[j]] = [roles[j], roles[i]];
-        }
+    startGame: () => {
+        const { currentDeck, playerCount, impostorCount, playerNames, players: previous } = get();
+        if (!currentDeck) return false;
 
-        const players: Player[] = roles.map((role, index) => ({
-            id: index,
-            name: playerNames[index]?.trim() || `Jugador ${index + 1}`,
-            role,
-            secretWord: role === "Civil" ? secretWord : null,
-        }));
+        const { customDecks, markWordUsed, usedWordsFor } = useDeckStore.getState();
+        const { familyMode } = useSettingsStore.getState();
 
-        // --- STARTING PLAYER LOGIC ---
-        // Pick a completely random player index to start
-        const startingIndex = Math.floor(Math.random() * players.length);
-        const startingPlayerName = players[startingIndex].name;
+        const pool = buildWordPool({
+            deck: currentDeck,
+            // El Mix acepta los mazos propios: antes el store tenía el soporte
+            // escrito pero la pantalla lo llamaba sin pasarlos.
+            allDecks: [...INITIAL_DECKS, ...customDecks],
+            familyMode,
+            usedWords: usedWordsFor(currentDeck.id),
+        });
+
+        const secret = pickSecretWord(pool);
+        if (!secret) return false;
+
+        const players = dealRoles({
+            playerCount,
+            impostorCount,
+            playerNames,
+            secretWord: secret.text,
+            recentImpostorIds: previous.filter((p) => p.role === "Impostor").map((p) => p.id),
+        });
+
+        markWordUsed(currentDeck.id, secret.text);
 
         set({
             players,
+            secretWord: secret.text,
             gamePhase: "reveal",
             currentPlayerIndex: 0,
+            roundNumber: 1,
+            startingPlayerId: pickStartingPlayer(players)?.id ?? null,
+            lastEliminatedId: null,
+            lastGuessWasRight: null,
             winner: null,
-            timerSeconds: timerDuration,
-            startingPlayerName,
+        });
+        return true;
+    },
+
+    nextPlayer: () =>
+        set((state) => ({
+            currentPlayerIndex: Math.min(state.currentPlayerIndex + 1, state.players.length - 1),
+        })),
+
+    beginRound: () => {
+        set({ gamePhase: "playing" });
+        get().startTimer();
+    },
+
+    castVote: (playerId) => {
+        get().stopTimer();
+        const { players } = get();
+        const { players: next, outcome } = applyVote(players, playerId);
+
+        set({
+            players: next,
+            lastEliminatedId: playerId,
+            lastGuessWasRight: null,
+        });
+
+        if (outcome.kind === "win") {
+            set({ gamePhase: "result", winner: outcome.winner });
+            registerWin(set, get, outcome.winner, next);
+        } else if (outcome.kind === "guess") {
+            set({ gamePhase: "guess" });
+        } else {
+            set({ gamePhase: "elimination" });
+        }
+
+        return outcome;
+    },
+
+    submitGuess: (guess) => {
+        const { players, secretWord } = get();
+        const { correct, winner } = resolveGuess(players, secretWord ?? "", guess);
+
+        set({ lastGuessWasRight: correct });
+
+        if (winner) {
+            set({ gamePhase: "result", winner });
+            registerWin(set, get, winner, players);
+        } else {
+            set({ gamePhase: "elimination" });
+        }
+        return correct;
+    },
+
+    nextRound: () => {
+        const { players, roundNumber } = get();
+        set({
+            roundNumber: roundNumber + 1,
+            gamePhase: "starting",
+            startingPlayerId: pickStartingPlayer(players)?.id ?? null,
+            lastEliminatedId: null,
+            lastGuessWasRight: null,
         });
     },
 
-    nextPlayer: () => {
-        const { currentPlayerIndex, playerCount } = get();
-        if (currentPlayerIndex < playerCount - 1) {
-            set({ currentPlayerIndex: currentPlayerIndex + 1 });
-        } else {
-            // Instead of going straight to playing, we rely on the UI to check gamePhase
-            // But actually, 'finishReveal' sets it to 'playing'.
-            // nextPlayer just moves the index forward during the reveal phase.
-            // When index reaches end, we stay on reveal until 'finishReveal' is called?
-            // No, the original logic was:
-            // render RoleReveal for index. On 'next', increment index.
-            // If index was last, set gamePhase = playing.
-
-            // Wait, we need to show the "Who Starts" screen.
-            // So we shouldn't set "playing" yet.
-            // We can add a new phase "who_starts"? Or just handle it in the UI.
-            // Let's keep data simple. We'll verify this flow.
-        }
-    },
-
-    finishReveal: () => {
-        set({ gamePhase: "playing" });
-    },
-
-    decrementTimer: () => {
+    resetGame: () => {
+        get().stopTimer();
         set((state) => ({
-            timerSeconds: state.timerSeconds > 0 ? state.timerSeconds - 1 : 0,
+            players: [],
+            secretWord: null,
+            gamePhase: "config",
+            currentPlayerIndex: 0,
+            roundNumber: 1,
+            startingPlayerId: null,
+            lastEliminatedId: null,
+            lastGuessWasRight: null,
+            winner: null,
+            timerSeconds: state.timerDuration,
+            timerEndsAt: null,
+            timerRunning: false,
         }));
     },
 
-    setWinner: (winner) => set({ winner, gamePhase: "result" }),
+    resetSession: () => set({ scores: [], gamesPlayed: 0 }),
 
-    resetGame: () =>
-        set((state) => ({
-            gamePhase: "config",
-            players: [],
-            currentPlayerIndex: 0,
-            winner: null,
-            playerNames: state.playerNames, // Keep names
-            startingPlayerName: null,
-            timerSeconds: state.timerDuration,
-        })),
+    /**
+     * Arranca el reloj guardando la hora de fin en vez de contar ticks.
+     *
+     * Contando ticks el error se acumula siempre para el mismo lado —el efecto
+     * se re-armaba después de cada render— y además el reloj se congelaba si
+     * bloqueabas la pantalla. Con una hora de fin absoluta, ninguna de las dos
+     * cosas puede pasar.
+     */
+    startTimer: () => {
+        const { timerDuration } = get();
+        const endsAt = Date.now() + timerDuration * 1000;
+
+        if (tickHandle) clearInterval(tickHandle);
+        set({ timerEndsAt: endsAt, timerSeconds: timerDuration, timerRunning: true });
+
+        tickHandle = setInterval(() => {
+            const { timerEndsAt, timerSeconds } = get();
+            if (timerEndsAt === null) return;
+
+            const remaining = Math.max(0, Math.round((timerEndsAt - Date.now()) / 1000));
+            // Sólo escribimos cuando el número mostrado cambia: escribir en cada
+            // tick notifica a todos los suscriptores del store aunque nada cambie.
+            if (remaining !== timerSeconds) set({ timerSeconds: remaining });
+            if (remaining === 0) get().stopTimer();
+        }, 250);
+    },
+
+    stopTimer: () => {
+        if (tickHandle) {
+            clearInterval(tickHandle);
+            tickHandle = null;
+        }
+        set({ timerRunning: false });
+    },
 }));
+
+/** Suma el punto de la partida al marcador de la sesión. */
+function registerWin(
+    set: (partial: Partial<GameState>) => void,
+    get: () => GameState,
+    winner: Winner,
+    players: Player[]
+) {
+    const { scores, gamesPlayed } = get();
+    const next = new Map(scores.map((s) => [s.name, s.points]));
+
+    for (const player of players) {
+        const won = winner === "Civiles" ? player.role === "Civil" : player.role === "Impostor";
+        next.set(player.name, (next.get(player.name) ?? 0) + (won ? 1 : 0));
+    }
+
+    set({
+        scores: [...next.entries()].map(([name, points]) => ({ name, points })),
+        gamesPlayed: gamesPlayed + 1,
+    });
+}

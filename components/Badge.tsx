@@ -7,35 +7,62 @@ function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
 }
 
+type Variant = "primary" | "secondary" | "success" | "warning" | "danger" | "info";
+
 interface BadgeProps {
     label: string;
-    variant?: "primary" | "secondary" | "success" | "warning" | "danger" | "info";
+    variant?: Variant;
     size?: "sm" | "md";
     className?: string;
+    textClassName?: string;
 }
+
+/**
+ * Fondo y color de texto van separados a propósito.
+ *
+ * Antes las dos cosas iban en el mismo string, aplicado al `View`. En React
+ * Native el color no se hereda de un `View` a un `Text`, así que sólo la
+ * variante `primary` —que estaba caso-especializada— mostraba bien la etiqueta;
+ * el resto quedaban en negro sobre su fondo de color.
+ */
+const SURFACE: Record<Variant, string> = {
+    info: "bg-blue-50 border border-blue-100",
+    success: "bg-green-50 border border-green-100",
+    warning: "bg-yellow-50 border border-yellow-100",
+    danger: "bg-red-50 border border-red-100",
+    primary: "bg-primary/10 border border-primary/20",
+    secondary: "bg-secondary/10 border border-secondary/20",
+};
+
+const LABEL: Record<Variant, string> = {
+    info: "text-blue-600",
+    success: "text-green-600",
+    warning: "text-yellow-700",
+    danger: "text-red-600",
+    primary: "text-primary",
+    secondary: "text-secondary-dark",
+};
 
 export const Badge: React.FC<BadgeProps> = ({
     label,
     variant = "primary",
     size = "md",
-    className
+    className,
+    textClassName,
 }) => {
-    const variants = {
-        info: "bg-blue-50 text-blue-600 border border-blue-100",
-        success: "bg-green-50 text-green-600 border border-green-100",
-        warning: "bg-yellow-50 text-yellow-600 border border-yellow-100",
-        danger: "bg-red-50 text-red-600 border border-red-100",
-        primary: "bg-primary/10 text-primary border border-primary/20",
-        secondary: "bg-secondary/10 text-secondary border border-secondary/20",
-    };
-
     const isSmall = size === "sm";
-    const paddingClass = isSmall ? "px-2 py-0.5" : "px-4 py-1.5";
-    const textSizeClass = isSmall ? "text-[8px]" : "text-[10px]";
 
     return (
-        <View className={cn(`${paddingClass} rounded-full`, variants[variant], className)}>
-            <Text className={cn(`${textSizeClass} font-black uppercase tracking-widest`, variant === "primary" ? "text-primary" : "")}>
+        <View className={cn(isSmall ? "px-2.5 py-1" : "px-4 py-1.5", "rounded-full", SURFACE[variant], className)}>
+            <Text
+                className={cn(
+                    isSmall ? "text-[10px]" : "text-[11px]",
+                    "font-black uppercase tracking-widest",
+                    LABEL[variant],
+                    textClassName
+                )}
+                numberOfLines={1}
+            >
                 {label}
             </Text>
         </View>

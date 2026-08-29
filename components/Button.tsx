@@ -1,27 +1,53 @@
 import React from "react";
-import { Text, View, ActivityIndicator, Pressable, Platform } from "react-native";
-import { MotiView } from "moti";
+import { Text, View, ActivityIndicator, Pressable } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { useHaptics } from "../hooks/useHaptics";
-import { GRADIENTS } from "../constants/theme";
+import { GRADIENTS, SHADOWS } from "../constants/theme";
 
 function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
 }
 
+type Variant = "primary" | "secondary" | "outline" | "danger" | "ghost" | "accent";
+type Size = "sm" | "md" | "lg" | "xl";
+
 interface ButtonProps {
     label: string;
     onPress: () => void;
-    variant?: "primary" | "secondary" | "outline" | "danger" | "ghost" | "accent";
-    size?: "sm" | "md" | "lg" | "xl";
+    variant?: Variant;
+    size?: Size;
     className?: string;
     labelClassName?: string;
     isLoading?: boolean;
     disabled?: boolean;
     icon?: React.ReactNode;
+    accessibilityLabel?: string;
 }
+
+const GRADIENT: Record<Variant, readonly [string, string]> = {
+    primary: GRADIENTS.primary,
+    secondary: GRADIENTS.secondary,
+    accent: GRADIENTS.accent,
+    danger: ["#EF4444", "#B91C1C"],
+    outline: ["transparent", "transparent"],
+    ghost: ["transparent", "transparent"],
+};
+
+const PADDING: Record<Size, string> = {
+    sm: "px-4 py-2",
+    md: "px-6 py-3",
+    lg: "px-8 py-4",
+    xl: "px-10 py-5",
+};
+
+const TEXT_SIZE: Record<Size, string> = {
+    sm: "text-sm",
+    md: "text-base",
+    lg: "text-lg",
+    xl: "text-xl",
+};
 
 export const Button: React.FC<ButtonProps> = ({
     label,
@@ -33,31 +59,10 @@ export const Button: React.FC<ButtonProps> = ({
     isLoading,
     disabled,
     icon,
+    accessibilityLabel,
 }) => {
     const haptics = useHaptics();
-
-    const variants = {
-        primary: GRADIENTS.primary,
-        secondary: GRADIENTS.secondary,
-        accent: GRADIENTS.accent,
-        danger: ["#EF4444", "#B91C1C"],
-        outline: ["transparent", "transparent"],
-        ghost: ["transparent", "transparent"],
-    };
-
-    const sizes = {
-        sm: "px-4 py-2",
-        md: "px-6 py-3",
-        lg: "px-8 py-4",
-        xl: "px-10 py-5",
-    };
-
-    const textSizes = {
-        sm: "text-sm",
-        md: "text-base",
-        lg: "text-lg",
-        xl: "text-xl",
-    };
+    const isFlat = variant === "outline" || variant === "ghost";
 
     const handlePress = () => {
         haptics.light();
@@ -65,58 +70,59 @@ export const Button: React.FC<ButtonProps> = ({
     };
 
     return (
-        <MotiView
-            from={{ scale: 1 }}
-            animate={{ scale: 1 }}
-            transition={{ type: "spring", damping: 15 }}
+        <Pressable
+            onPress={handlePress}
+            disabled={disabled || isLoading}
+            accessibilityRole="button"
+            accessibilityLabel={accessibilityLabel ?? label}
+            accessibilityState={{ disabled: !!disabled || !!isLoading }}
+            style={({ pressed }) => [
+                {
+                    transform: [{ scale: pressed ? 0.97 : 1 }],
+                    opacity: disabled || isLoading ? 0.45 : 1,
+                },
+                // La sombra va acá y no en la vista con `overflow-hidden`, que la
+                // recortaría. La clase `shadow-premium` que se usaba antes
+                // compilaba a cero declaraciones: los botones nunca tuvieron
+                // sombra en ninguna plataforma.
+                !isFlat && !disabled ? SHADOWS.premium : null,
+            ]}
         >
-            <Pressable
-                onPress={handlePress}
-                disabled={disabled || isLoading}
-                style={({ pressed }) => [
-                    {
-                        transform: [{ scale: pressed ? 0.96 : 1 }],
-                        opacity: disabled || isLoading ? 0.5 : 1,
-                    }
-                ]}
-            >
-                <View className={cn("overflow-hidden rounded-2xl shadow-premium", className)}>
-                    <LinearGradient
-                        colors={variants[variant as keyof typeof variants] as string[]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        className={cn(
-                            "flex-row items-center justify-center",
-                            sizes[size],
-                            variant === "outline" && "border-2 border-primary",
-                            variant === "ghost" && "border-0 shadow-none"
-                        )}
-                    >
-                        {isLoading ? (
-                            <ActivityIndicator color={variant === "outline" ? "#7C3AED" : "white"} />
-                        ) : (
-                            <View className="flex-row items-center">
-                                {icon && <View className="mr-2">{icon}</View>}
-                                <Text
-                                    className={cn(
-                                        "font-black text-center tracking-tight",
-                                        textSizes[size],
-                                        variant === "outline" || variant === "ghost" ? "text-primary" : "text-white",
-                                        labelClassName
-                                    )}
-                                    style={{
-                                        textShadowColor: 'rgba(0, 0, 0, 0.1)',
-                                        textShadowOffset: { width: 0, height: 1 },
-                                        textShadowRadius: 2,
-                                    }}
-                                >
-                                    {label.toUpperCase()}
-                                </Text>
-                            </View>
-                        )}
-                    </LinearGradient>
-                </View>
-            </Pressable>
-        </MotiView>
+            <View className={cn("overflow-hidden rounded-2xl", className)}>
+                <LinearGradient
+                    colors={GRADIENT[variant]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    className={cn(
+                        "flex-row items-center justify-center",
+                        PADDING[size],
+                        variant === "outline" && "border-2 border-primary"
+                    )}
+                >
+                    {isLoading ? (
+                        <ActivityIndicator color={isFlat ? "#7C3AED" : "white"} />
+                    ) : (
+                        <View className="flex-row items-center">
+                            {/* El `className` sobre un ícono de lucide es un no-op:
+                                el margen tiene que ir en un View que lo envuelva. */}
+                            {icon && <View className="mr-2">{icon}</View>}
+                            <Text
+                                className={cn(
+                                    "font-black text-center tracking-tight",
+                                    TEXT_SIZE[size],
+                                    isFlat ? "text-primary" : "text-white",
+                                    labelClassName
+                                )}
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                maxFontSizeMultiplier={1.3}
+                            >
+                                {label.toUpperCase()}
+                            </Text>
+                        </View>
+                    )}
+                </LinearGradient>
+            </View>
+        </Pressable>
     );
 };

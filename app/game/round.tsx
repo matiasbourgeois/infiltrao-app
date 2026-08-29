@@ -1,222 +1,260 @@
-import React, { useEffect, useState } from "react";
-import { View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet } from "react-native";
+import { useState } from "react";
+import { View, Text, TouchableOpacity, Modal, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useGameStore } from "../../store/useGameStore";
 import { Button } from "../../components/Button";
-import { Card } from "../../components/Card";
 import { router } from "expo-router";
-import { Clock, Eye, Info, HelpCircle, AlertCircle, ArrowRight, Sparkles } from "lucide-react-native";
-import { COLORS, GRADIENTS } from "../../constants/theme";
-import { MotiView, AnimatePresence } from "moti";
+import ArrowRight from "lucide-react-native/icons/arrow-right";
+import Clock from "lucide-react-native/icons/clock";
+import Eye from "lucide-react-native/icons/eye";
+import HelpCircle from "lucide-react-native/icons/circle-question-mark";
+import Play from "lucide-react-native/icons/play";
+import { COLORS, GRADIENTS, SHADOWS } from "../../constants/theme";
+import { MotiView } from "moti";
 import { LinearGradient } from "expo-linear-gradient";
 import { useHaptics } from "../../hooks/useHaptics";
+import { useGameGuard } from "../../hooks/useGameGuard";
+import { alive } from "../../game/engine";
 
 export default function GameRound() {
-    const {
-        timerSeconds,
-        decrementTimer,
-        players,
-        currentDeck
-    } = useGameStore();
+    const ready = useGameGuard("playing");
+
+    const players = useGameStore((s) => s.players);
+    const timerSeconds = useGameStore((s) => s.timerSeconds);
+    const timerRunning = useGameStore((s) => s.timerRunning);
+    const roundNumber = useGameStore((s) => s.roundNumber);
+    const startingPlayerId = useGameStore((s) => s.startingPlayerId);
     const haptics = useHaptics();
 
-    const [showSecretModal, setShowSecretModal] = useState(false);
-    const [modalPlayerIndex, setModalPlayerIndex] = useState(0);
+    // El "olvidadizo" ya no es una grilla que muestra el rol de cualquiera con
+    // un toque: hay que confirmar la identidad primero.
+    const [peekId, setPeekId] = useState<number | null>(null);
+    const [peekConfirmed, setPeekConfirmed] = useState(false);
 
-    useEffect(() => {
-        const interval = setInterval(() => {
-            decrementTimer();
-            if (timerSeconds <= 10 && timerSeconds > 0) {
-                haptics.light();
-            }
-        }, 1000);
-        return () => clearInterval(interval);
-    }, [timerSeconds]);
+    if (!ready) return null;
+
+    const inPlay = alive(players);
+    const starter = players.find((p) => p.id === startingPlayerId);
+    const peekPlayer = players.find((p) => p.id === peekId) ?? null;
+    const isExpiring = timerSeconds <= 30;
+    const isOver = timerSeconds === 0;
 
     const formatTime = (seconds: number) => {
         const mins = Math.floor(seconds / 60);
         const secs = seconds % 60;
-        return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
     };
 
-    const handleVote = () => {
-        haptics.medium();
-        router.push("/game/vote");
+    const closePeek = () => {
+        setPeekId(null);
+        setPeekConfirmed(false);
     };
-
-    const isExpiring = timerSeconds < 30;
 
     return (
         <View className="flex-1 bg-white">
-            <LinearGradient colors={['#FDFCFE', '#FFFFFF']} className="absolute inset-0" />
+            <LinearGradient colors={["#FDFCFE", "#FFFFFF"]} style={{ position: "absolute", inset: 0 }} />
 
             <SafeAreaView className="flex-1">
                 <View className="flex-1 px-8 pt-6">
-                    {/* Timer Hero Section */}
-                    <View className="mb-10">
-                        <MotiView
-                            from={{ opacity: 0, scale: 0.9 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            className="w-full"
-                        >
-                            <LinearGradient
-                                colors={isExpiring ? ['#EF4444', '#B91C1C'] : GRADIENTS.primary}
-                                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                                className="p-12 rounded-[48px] shadow-2xl items-center relative overflow-hidden"
-                            >
-                                <MotiView
-                                    animate={{
-                                        scale: isExpiring ? [1, 1.1, 1] : 1,
-                                    }}
-                                    transition={{ loop: true, duration: 1000 }}
-                                    className="flex-row items-center mb-4 z-10"
+                    <View className="mb-8">
+                        <MotiView from={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}>
+                            <View className="rounded-[48px] overflow-hidden" style={SHADOWS.premium}>
+                                <LinearGradient
+                                    colors={isExpiring ? (["#EF4444", "#B91C1C"] as const) : GRADIENTS.primary}
+                                    start={{ x: 0, y: 0 }}
+                                    end={{ x: 1, y: 1 }}
+                                    style={{ padding: 40, alignItems: "center" }}
                                 >
-                                    <Clock size={20} color="white" opacity={0.6} className="mr-3" />
-                                    <Text className="text-white/60 font-black text-xs uppercase tracking-[5px]">
-                                        TIEMPO RESTANTE
+                                    <View className="flex-row items-center mb-3">
+                                        <Clock size={18} color="white" opacity={0.6} />
+                                        <Text className="text-white/60 font-black text-[11px] uppercase tracking-[4px] ml-2">
+                                            {isOver ? "Se acabó el tiempo" : "Tiempo restante"}
+                                        </Text>
+                                    </View>
+                                    <Text
+                                        className="text-white text-8xl font-black tracking-tighter"
+                                        numberOfLines={1}
+                                        adjustsFontSizeToFit
+                                        // Con la fuente del sistema en grande, 84px se partía y
+                                        // reventaba la tarjeta.
+                                        maxFontSizeMultiplier={1.2}
+                                    >
+                                        {formatTime(timerSeconds)}
                                     </Text>
-                                </MotiView>
-                                <Text className="text-white text-8xl font-black z-10 tracking-tighter shadow-2xl">
-                                    {formatTime(timerSeconds)}
-                                </Text>
-
-                                <MotiView
-                                    animate={{ rotate: '360deg' }}
-                                    transition={{ loop: true, duration: 25000, type: 'timing' }}
-                                    className="absolute -right-20 -top-20 opacity-10"
-                                >
-                                    <Sparkles size={300} color="white" />
-                                </MotiView>
-                            </LinearGradient>
+                                    {roundNumber > 1 && (
+                                        <Text className="text-white/50 font-bold text-[11px] uppercase tracking-[3px] mt-2">
+                                            Ronda {roundNumber}
+                                        </Text>
+                                    )}
+                                </LinearGradient>
+                            </View>
                         </MotiView>
+
+                        {starter && !isOver && (
+                            <View className="flex-row items-center justify-center mt-4 bg-primary/5 self-center px-5 py-2 rounded-full">
+                                <Play size={12} color={COLORS.primary.DEFAULT} />
+                                <Text className="text-primary font-bold text-xs ml-2">
+                                    Empieza {starter.name}
+                                </Text>
+                            </View>
+                        )}
                     </View>
 
                     <ScrollView showsVerticalScrollIndicator={false} className="flex-1">
-                        {/* Rules Hint */}
-                        <View className="mb-10 bg-gray-50 p-8 rounded-[40px] border border-gray-100 border-b-4">
-                            <View className="flex-row items-center mb-4">
-                                <View className="w-10 h-10 rounded-2xl bg-primary/10 items-center justify-center mr-3">
+                        <View className="mb-8 bg-gray-50 p-7 rounded-[40px] border border-gray-100">
+                            <View className="flex-row items-center mb-3">
+                                <View className="w-10 h-10 rounded-2xl bg-primary/10 items-center justify-center">
                                     <HelpCircle size={20} color={COLORS.primary.DEFAULT} />
                                 </View>
-                                <Text className="text-gray-900 text-xl font-black tracking-tight">Reglas</Text>
+                                <Text className="text-gray-900 text-xl font-black tracking-tight ml-3">Cómo va</Text>
                             </View>
-                            <Text className="text-gray-500 font-bold leading-6">
-                                Empieza el jugador designado. Luego, en ronda, cada uno dice una palabra relacionada (el <Text className="text-secondary">Infiltrao</Text> debe disimular que sabe la palabra). Al terminar el tiempo, <Text className="text-primary">debatan y voten</Text> para encontrarlo.
+                            <Text className="text-gray-500 font-medium leading-6">
+                                Cada uno dice <Text className="font-black text-gray-700">una sola palabra</Text>{" "}
+                                relacionada con la clave, sin repetir las que ya dijeron. El{" "}
+                                <Text className="text-secondary font-black">Infiltrao</Text> no la conoce y tiene
+                                que disimular. Cuando termine la vuelta, debatan y voten.
                             </Text>
                         </View>
 
-                        {/* Players Peek Section */}
-                        <View className="mb-10">
-                            <View className="flex-row justify-between items-center mb-6">
-                                <Text className="text-2xl font-black text-gray-900 tracking-tight">¿Algún olvidadizo?</Text>
-                            </View>
+                        <View className="mb-8">
+                            <Text className="text-2xl font-black text-gray-900 tracking-tight mb-2">
+                                ¿Te olvidaste tu palabra?
+                            </Text>
+                            <Text className="text-gray-400 font-medium text-sm mb-5 leading-5">
+                                Tocá tu nombre. Te va a pedir que confirmes que sos vos antes de mostrarte
+                                nada.
+                            </Text>
 
-                            <View className="flex-row flex-wrap justify-between">
-                                {players.map((player, idx) => (
+                            <View className="flex-row flex-wrap" style={{ gap: 10 }}>
+                                {inPlay.map((player) => (
                                     <TouchableOpacity
                                         key={player.id}
                                         onPress={() => {
                                             haptics.light();
-                                            setModalPlayerIndex(idx);
-                                            setShowSecretModal(true);
+                                            setPeekId(player.id);
+                                            setPeekConfirmed(false);
                                         }}
                                         activeOpacity={0.8}
-                                        style={{ width: '48%' }}
-                                        className="bg-white border border-gray-100 p-6 rounded-[32px] flex-row items-center justify-between mb-4 shadow-sm"
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`Recordar la palabra de ${player.name}`}
+                                        style={{ width: "48%" }}
+                                        className="bg-white border border-gray-100 px-5 py-5 rounded-[28px] flex-row items-center justify-between"
                                     >
-                                        <Text className="font-black text-gray-700 text-sm tracking-tight">{player.name}</Text>
-                                        <View className="bg-primary/5 p-2 rounded-xl">
-                                            <Eye size={18} color={COLORS.primary.DEFAULT} />
-                                        </View>
+                                        <Text
+                                            className="font-black text-gray-700 text-sm flex-1 mr-2"
+                                            numberOfLines={1}
+                                        >
+                                            {player.name}
+                                        </Text>
+                                        <Eye size={18} color={COLORS.primary.DEFAULT} />
                                     </TouchableOpacity>
                                 ))}
                             </View>
                         </View>
                     </ScrollView>
 
-                    <MotiView className="pb-10 pt-4">
+                    <View className="pb-10 pt-4">
                         <Button
-                            label="IR A VOTACIÓN"
+                            label={timerRunning ? "IR A VOTACIÓN" : "VOTAR AHORA"}
                             variant="secondary"
                             size="xl"
-                            onPress={handleVote}
+                            onPress={() => {
+                                haptics.medium();
+                                router.push("/game/vote");
+                            }}
                             icon={<ArrowRight size={24} color="white" />}
                             className="h-20"
                         />
-                    </MotiView>
+                    </View>
                 </View>
             </SafeAreaView>
 
-            {/* Secret Peek Modal */}
             <Modal
-                visible={showSecretModal}
+                visible={peekPlayer !== null}
                 transparent
                 animationType="fade"
+                statusBarTranslucent
+                navigationBarTranslucent
+                onRequestClose={closePeek}
             >
-                <View className="flex-1 bg-black/60 items-center justify-center p-8">
+                <View className="flex-1 bg-black/70 items-center justify-center p-8">
                     <MotiView
-                        from={{ scale: 0.9, opacity: 0 }}
+                        from={{ scale: 0.92, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
-                        className="w-full bg-white rounded-[56px] p-10 items-center shadow-2xl relative overflow-hidden"
+                        className="w-full bg-white rounded-[48px] p-9 items-center"
                     >
-                        {/* Background Decor */}
-                        <MotiView
-                            animate={{ rotate: '360deg' }}
-                            transition={{ loop: true, duration: 15000, type: 'timing' }}
-                            className="absolute -right-20 -bottom-20 opacity-5"
-                            pointerEvents="none"
-                        >
-                            <Sparkles size={250} color={COLORS.primary.DEFAULT} />
-                        </MotiView>
-
-                        <MotiView
-                            from={{ scale: 0.5, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            className="bg-primary/10 p-8 rounded-full mb-8 z-10"
-                        >
-                            <AlertCircle size={64} color={COLORS.primary.DEFAULT} />
-                        </MotiView>
-
-                        <Text className="text-gray-400 font-black text-xs uppercase tracking-[5px] mb-2 z-10">RECUERDO PARA</Text>
-                        <Text className="text-5xl font-black text-gray-900 mb-10 tracking-tighter z-10 text-center">
-                            {players[modalPlayerIndex]?.name.toUpperCase()}
-                        </Text>
-
-                        <View className="w-full h-[1px] bg-gray-100 mb-10 z-10" />
-
-                        {players[modalPlayerIndex]?.role === "Civil" ? (
-                            <View className="bg-primary w-full py-8 px-4 rounded-[32px] shadow-2xl border-b-8 border-primary-dark items-center justify-center">
-                                <Text
-                                    className="text-5xl font-black text-white tracking-tighter text-center"
-                                    adjustsFontSizeToFit
-                                    numberOfLines={1}
-                                >
-                                    {players[modalPlayerIndex]?.secretWord?.toUpperCase()}
+                        {!peekConfirmed ? (
+                            <>
+                                <Text className="text-gray-400 font-black text-[11px] uppercase tracking-[4px] mb-2">
+                                    Confirmá que sos
                                 </Text>
-                            </View>
-                        ) : (
-                            <View className="items-center z-10 w-full">
-                                <LinearGradient
-                                    colors={GRADIENTS.secondary}
-                                    className="w-full py-8 rounded-[32px] items-center justify-center shadow-2xl"
+                                <Text
+                                    className="text-4xl font-black text-gray-900 mb-3 tracking-tighter text-center"
+                                    numberOfLines={2}
+                                    adjustsFontSizeToFit
                                 >
-                                    <Text className="text-white font-black text-4xl tracking-tighter">
-                                        ¡SOS EL INFILTRAO!
+                                    {peekPlayer?.name.toUpperCase()}
+                                </Text>
+                                <Text className="text-gray-400 font-medium text-center text-sm leading-5 mb-8 px-2">
+                                    Si no sos vos, no toques. Vas a ver su rol y su palabra.
+                                </Text>
+                                <View className="w-full">
+                                    <Button
+                                        label="SÍ, SOY YO"
+                                        size="xl"
+                                        className="h-16"
+                                        onPress={() => {
+                                            haptics.heavy();
+                                            setPeekConfirmed(true);
+                                        }}
+                                    />
+                                </View>
+                                <TouchableOpacity onPress={closePeek} className="mt-5 py-2" accessibilityRole="button">
+                                    <Text className="text-gray-400 font-black text-xs uppercase tracking-[3px]">
+                                        Cancelar
                                     </Text>
-                                    <Text className="text-white/70 mt-2 font-bold text-xs uppercase tracking-widest">MENTÍ PARA GANAR</Text>
-                                </LinearGradient>
-                            </View>
-                        )}
+                                </TouchableOpacity>
+                            </>
+                        ) : (
+                            <>
+                                <Text className="text-gray-400 font-black text-[11px] uppercase tracking-[4px] mb-6">
+                                    Tu rol
+                                </Text>
 
-                        <Button
-                            label="ENTENDIDO"
-                            className="mt-12 w-full h-24 z-50"
-                            size="xl"
-                            onPress={() => {
-                                haptics.light();
-                                setShowSecretModal(false);
-                            }}
-                        />
+                                {peekPlayer?.role === "Civil" ? (
+                                    <View className="bg-primary w-full py-7 px-4 rounded-[32px] items-center justify-center border-b-8 border-primary-dark">
+                                        <Text className="text-white/60 font-black text-[10px] uppercase tracking-widest mb-2">
+                                            Palabra clave
+                                        </Text>
+                                        <Text
+                                            className="text-4xl font-black text-white tracking-tighter text-center"
+                                            numberOfLines={1}
+                                            adjustsFontSizeToFit
+                                        >
+                                            {peekPlayer?.secretWord?.toUpperCase()}
+                                        </Text>
+                                    </View>
+                                ) : (
+                                    <View className="w-full rounded-[32px] overflow-hidden">
+                                        <LinearGradient
+                                            colors={GRADIENTS.secondary}
+                                            style={{ paddingVertical: 28, alignItems: "center" }}
+                                        >
+                                            <Text className="text-white font-black text-3xl tracking-tighter">
+                                                SOS EL INFILTRAO
+                                            </Text>
+                                            <Text className="text-white/80 mt-2 font-bold text-xs uppercase tracking-widest">
+                                                No sabés la palabra
+                                            </Text>
+                                        </LinearGradient>
+                                    </View>
+                                )}
+
+                                <View className="w-full mt-8">
+                                    <Button label="LISTO, TAPAR" size="xl" className="h-16" onPress={closePeek} />
+                                </View>
+                            </>
+                        )}
                     </MotiView>
                 </View>
             </Modal>
