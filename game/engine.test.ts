@@ -4,10 +4,13 @@ import {
     checkWinner,
     civiliansAlive,
     clampImpostors,
+    DURATION_OPTIONS,
     dealRoles,
     duplicateNames,
     impostorsAlive,
+    MAX_PLAYERS,
     maxImpostorsFor,
+    MIN_PLAYERS,
     normalizeGuess,
     pickSecretWord,
     pickStartingPlayer,
@@ -72,6 +75,14 @@ describe("límites de la mesa", () => {
 describe("duración de la ronda", () => {
     it("escala con la cantidad de jugadores", () => {
         expect(recommendedDuration(3)).toBeLessThan(recommendedDuration(10));
+    });
+
+    it("siempre cae en una de las opciones que ofrece la pantalla", () => {
+        // Con 7, 8 y 10 jugadores la sugerencia no coincidía con ningún chip y
+        // la fila entera se veía sin nada seleccionado.
+        for (let n = MIN_PLAYERS; n <= MAX_PLAYERS; n++) {
+            expect(DURATION_OPTIONS).toContain(recommendedDuration(n));
+        }
     });
 
     it("le da al menos 15 segundos por jugador a una mesa grande", () => {
@@ -169,6 +180,28 @@ describe("pool de palabras", () => {
         const before = barrio.words.length;
         playableWords(barrio, true);
         expect(barrio.words).toHaveLength(before);
+    });
+
+    it("el Mix deja afuera los mazos de público acotado", () => {
+        // Ahí no hay forma de avisar, y al que no reconoce la palabra lo votan
+        // por dar una pista mala.
+        const gamer: Deck = {
+            ...deck("gamer", [word("Rushear"), word("Nerfeo")]),
+            audience: "Para mesas que jueguen videojuegos",
+        };
+        const pool = buildWordPool({ deck: mix, allDecks: [mix, barrio, gamer], familyMode: false });
+        expect(pool.map((w) => w.text)).not.toContain("Rushear");
+        expect(pool.map((w) => w.text)).toContain("Asado");
+    });
+
+    it("al deduplicar el Mix conserva la versión que tiene grupo", () => {
+        // Si no, el balanceo de grupos del Mix dependía de qué mazo viniera
+        // primero en la lista.
+        const sinGrupo = deck("a", [word("Gravedad")]);
+        const conGrupo = deck("b", [word("Gravedad", true, "fisica")]);
+        const pool = buildWordPool({ deck: mix, allDecks: [mix, sinGrupo, conGrupo], familyMode: false });
+        expect(pool).toHaveLength(1);
+        expect(pool[0].cluster).toBe("fisica");
     });
 });
 

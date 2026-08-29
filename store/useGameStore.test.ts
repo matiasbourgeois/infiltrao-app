@@ -55,6 +55,7 @@ beforeEach(() => {
         scores: [],
         gamesPlayed: 0,
         timerDurationTouched: false,
+        impostorCountTouched: false,
     });
     useDeckStore.setState({ customDecks: [], usedWords: {} });
     useSettingsStore.setState({ familyMode: false });
@@ -89,6 +90,22 @@ describe("configuración de la partida", () => {
         useGameStore.getState().setTimerDuration(180);
         useGameStore.getState().setPlayerCount(3);
         expect(useGameStore.getState().timerDuration).toBe(180);
+    });
+
+    it("sugiere dos infiltraos en mesas grandes", () => {
+        // Diez jugadores con un solo infiltrado es una adivinanza a ciegas.
+        useGameStore.getState().setPlayerCount(10);
+        expect(useGameStore.getState().impostorCount).toBe(2);
+
+        useGameStore.getState().setPlayerCount(5);
+        expect(useGameStore.getState().impostorCount).toBe(1);
+    });
+
+    it("no pisa la cantidad de infiltraos si el usuario la eligió a mano", () => {
+        useGameStore.getState().setPlayerCount(8);
+        useGameStore.getState().setImpostorCount(1);
+        useGameStore.getState().setPlayerCount(10);
+        expect(useGameStore.getState().impostorCount).toBe(1);
     });
 
     it("no arranca sin mazo", () => {

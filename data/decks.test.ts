@@ -155,3 +155,29 @@ describe("el pool del sorteo", () => {
         }
     });
 });
+
+describe("la cuenta de palabras que ve el usuario", () => {
+    it("el Mix no cuenta los mazos de público acotado", () => {
+        // Si los contara mentiría: el sorteo del Mix los deja afuera.
+        const gated = INITIAL_DECKS.filter((d) => d.audience);
+        expect(gated.length).toBeGreaterThan(0);
+
+        const gatedWords = gated.reduce((n, d) => n + d.words.length, 0);
+        const total = playable.reduce((n, d) => n + d.words.length, 0);
+        expect(deckWordCount(INITIAL_DECKS[0])).toBeLessThanOrEqual(total - gatedWords);
+    });
+
+    it("baja con el Modo Familiar activo", () => {
+        const lunfardo = INITIAL_DECKS.find((d) => d.id === "lunfardo")!;
+        expect(deckWordCount(lunfardo, [], true)).toBeLessThan(deckWordCount(lunfardo));
+    });
+
+    it("suma los mazos propios al Mix", () => {
+        const mine = {
+            ...playable[0],
+            id: "mio",
+            words: [{ text: "palabradelgrupo", family: true }],
+        };
+        expect(deckWordCount(INITIAL_DECKS[0], [mine])).toBe(deckWordCount(INITIAL_DECKS[0]) + 1);
+    });
+});
