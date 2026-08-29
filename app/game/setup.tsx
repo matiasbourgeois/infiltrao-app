@@ -201,8 +201,11 @@ export default function GameSetup() {
                                         >
                                             <Text
                                                 className={`text-2xl font-black ${
-                                                    playerCount === num ? "text-white" : "text-gray-400"
+                                                    playerCount === num ? "text-white" : "text-gray-500"
                                                 }`}
+                                                numberOfLines={1}
+                                                adjustsFontSizeToFit
+                                                maxFontSizeMultiplier={1.4}
                                             >
                                                 {num}
                                             </Text>
@@ -241,8 +244,11 @@ export default function GameSetup() {
                                             >
                                                 <Text
                                                     className={`text-lg font-black uppercase tracking-widest ${
-                                                        selected ? "text-white" : "text-gray-400"
+                                                        selected ? "text-white" : "text-gray-500"
                                                     }`}
+                                                    numberOfLines={1}
+                                                    adjustsFontSizeToFit
+                                                    maxFontSizeMultiplier={1.3}
                                                 >
                                                     {num} {num > 1 ? "Infiltraos" : "Infiltrao"}
                                                 </Text>
@@ -278,8 +284,10 @@ export default function GameSetup() {
                                         >
                                             <Text
                                                 className={`font-black ${
-                                                    timerDuration === secs ? "text-white" : "text-gray-400"
+                                                    timerDuration === secs ? "text-white" : "text-gray-500"
                                                 }`}
+                                                numberOfLines={1}
+                                                maxFontSizeMultiplier={1.3}
                                             >
                                                 {secs < 60 ? `${secs}s` : `${secs / 60} min`}
                                             </Text>
@@ -305,7 +313,7 @@ export default function GameSetup() {
                                                 }`}
                                             >
                                                 <View className="w-10 h-10 bg-gray-50 rounded-xl items-center justify-center mr-4">
-                                                    <Text className="text-gray-400 font-black">{index + 1}</Text>
+                                                    <Text className="text-gray-500 font-black">{index + 1}</Text>
                                                 </View>
                                                 <TextInput
                                                     className="flex-1 text-lg font-bold text-gray-800"

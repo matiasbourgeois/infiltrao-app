@@ -67,7 +67,7 @@ export default function RulesScreen() {
                             <Text className="text-gray-600 font-medium leading-7 text-base">
                                 Todos comparten una <Text className="font-black text-primary">palabra secreta</Text>{" "}
                                 — todos menos uno. Ese es el{" "}
-                                <Text className="font-black text-secondary">Infiltrao</Text>, y no tiene ni idea de
+                                <Text className="font-black text-secondary-dark">Infiltrao</Text>, y no tiene ni idea de
                                 cuál es. El resto tiene que descubrirlo y votarlo antes de quedarse sin mayoría.
                             </Text>
                         </View>

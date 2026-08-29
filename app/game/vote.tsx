@@ -105,7 +105,7 @@ export default function GameVote() {
                                             </View>
                                             <Text
                                                 className={`text-lg font-black text-center ${
-                                                    isSelected ? "text-gray-900" : "text-gray-400"
+                                                    isSelected ? "text-gray-900" : "text-gray-500"
                                                 }`}
                                                 numberOfLines={2}
                                                 adjustsFontSizeToFit

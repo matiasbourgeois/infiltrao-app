@@ -154,7 +154,7 @@ function CustomDeckRow({
                 <Text className="font-black text-gray-900 text-lg" numberOfLines={1}>
                     {deck.name}
                 </Text>
-                <Text className="text-gray-400 font-bold text-[11px] uppercase tracking-wider mt-0.5">
+                <Text className="text-gray-500 font-bold text-[11px] uppercase tracking-wider mt-0.5">
                     {deck.words.length} palabras
                 </Text>
             </View>

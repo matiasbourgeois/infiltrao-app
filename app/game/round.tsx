@@ -90,6 +90,8 @@ export default function GameRound() {
                                     </View>
                                     <Text
                                         className="text-white text-8xl font-black tracking-tighter"
+                                        accessibilityLabel={`Tiempo restante: ${formatTime(timerSeconds)}`}
+                                        accessibilityLiveRegion={isOver ? "assertive" : "none"}
                                         numberOfLines={1}
                                         adjustsFontSizeToFit
                                         // Con la fuente del sistema en grande, 84px se partía y

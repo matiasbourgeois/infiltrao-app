@@ -293,7 +293,7 @@ export const INITIAL_DECKS: Deck[] = [
         id: "trabajo",
         name: "Trabajo y Oficina",
         icon: "💼",
-        difficulty: "Medio",
+        difficulty: "Difícil",
         words: [
             w("Sueldo", "plata"),
             w("Aguinaldo", "plata"),
@@ -504,7 +504,7 @@ export const INITIAL_DECKS: Deck[] = [
         id: "lugares_arg",
         name: "Lugares de Argentina",
         icon: "🗺️",
-        difficulty: "Medio",
+        difficulty: "Difícil",
         words: [
             // El mazo original tenía nueve provincias sin asociaciones populares
             // distintivas: "sur" o "provincia" servía de pista para media baraja.
@@ -556,7 +556,7 @@ export const INITIAL_DECKS: Deck[] = [
         id: "animales",
         name: "Animales",
         icon: "🐾",
-        difficulty: "Medio",
+        difficulty: "Fácil",
         words: [
             // Mulita y Tatú Carreta son los dos armadillos; Carancho y Chimango
             // son los dos caranchos. Comparten cluster para que no salgan tanto:
@@ -615,7 +615,7 @@ export const INITIAL_DECKS: Deck[] = [
         id: "marcas",
         name: "Marcas Conocidas",
         icon: "🏷️",
-        difficulty: "Fácil",
+        difficulty: "Medio",
         words: [
             w("Coca-Cola", "gaseosa"),
             w("Pepsi", "gaseosa"),
@@ -717,7 +717,7 @@ export const INITIAL_DECKS: Deck[] = [
 
     {
         id: "ciencia",
-        name: "Ciencia Fácil",
+        name: "Ciencia",
         icon: "🧬",
         difficulty: "Medio",
         words: [

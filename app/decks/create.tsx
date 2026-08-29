@@ -208,7 +208,7 @@ export default function CreateDeck() {
                                         </View>
                                     </TouchableOpacity>
                                     <View className="flex-1">
-                                        <Text className="text-gray-400 font-black text-[10px] uppercase tracking-widest mb-2">
+                                        <Text className="text-gray-500 font-black text-[10px] uppercase tracking-widest mb-2">
                                             Nombre del mazo
                                         </Text>
                                         <TextInput
@@ -254,7 +254,7 @@ export default function CreateDeck() {
                             </View>
 
                             <View className="mb-5 px-1 flex-row justify-between items-center">
-                                <Text className="text-gray-400 font-black text-xs uppercase tracking-[4px]">
+                                <Text className="text-gray-500 font-black text-xs uppercase tracking-[4px]">
                                     Palabras
                                 </Text>
                                 <Badge label={`${unique.size} listas`} variant="primary" size="sm" />
@@ -273,7 +273,7 @@ export default function CreateDeck() {
                                         }`}
                                     >
                                         <View className="w-11 h-11 bg-gray-50 rounded-2xl items-center justify-center mr-3">
-                                            <Text className="text-gray-400 font-black">{index + 1}</Text>
+                                            <Text className="text-gray-500 font-black">{index + 1}</Text>
                                         </View>
                                         <TextInput
                                             className="flex-1 text-lg font-bold text-gray-900 py-2"
@@ -323,7 +323,7 @@ export default function CreateDeck() {
                                 className="flex-row items-center justify-center py-5 mt-2 border-2 border-dashed border-gray-200 rounded-[28px] bg-gray-50/50"
                             >
                                 <Plus size={18} color={COLORS.gray[400]} />
-                                <Text className="text-gray-400 font-black uppercase tracking-widest text-xs ml-2">
+                                <Text className="text-gray-500 font-black uppercase tracking-widest text-xs ml-2">
                                     Agregar palabra
                                 </Text>
                             </TouchableOpacity>

@@ -50,7 +50,12 @@ export default function RoleReveal() {
 
             <SafeAreaView className="flex-1">
                 <View className="flex-1 px-8 pt-6">
-                    <View className="flex-row h-1.5 bg-gray-100 rounded-full mb-8 overflow-hidden">
+                    <View
+                        className="flex-row h-1.5 bg-gray-100 rounded-full mb-8 overflow-hidden"
+                        accessibilityRole="progressbar"
+                        accessibilityLabel={`Jugador ${currentPlayerIndex + 1} de ${players.length}`}
+                        accessibilityValue={{ min: 1, max: players.length, now: currentPlayerIndex + 1 }}
+                    >
                         <MotiView
                             animate={{ width: `${((currentPlayerIndex + 1) / players.length) * 100}%` }}
                             transition={{ type: "spring", damping: 15 }}
