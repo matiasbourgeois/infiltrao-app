@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { View, Text } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -19,25 +19,28 @@ export default function StartingScreen() {
     const players = useGameStore((s) => s.players);
     const startingPlayerId = useGameStore((s) => s.startingPlayerId);
     const roundNumber = useGameStore((s) => s.roundNumber);
-    const beginRound = useGameStore((s) => s.beginRound);
+
+    // La navegación es asíncrona, así que entre que alguien toca el botón y la
+    // pantalla se desmonta el temporizador todavía puede dispararse y arrancar
+    // la ronda por segunda vez, reiniciando el reloj.
+    const advanced = useRef(false);
+
+    const advance = useCallback(() => {
+        if (advanced.current) return;
+        advanced.current = true;
+        useGameStore.getState().beginRound();
+        router.replace("/game/round");
+    }, []);
 
     useEffect(() => {
         if (!ready) return;
-        const timer = setTimeout(() => {
-            useGameStore.getState().beginRound();
-            router.replace("/game/round");
-        }, AUTO_ADVANCE_MS);
+        const timer = setTimeout(advance, AUTO_ADVANCE_MS);
         return () => clearTimeout(timer);
-    }, [ready]);
+    }, [ready, advance]);
 
     if (!ready) return null;
 
     const starter = players.find((p) => p.id === startingPlayerId);
-
-    const handleContinue = () => {
-        beginRound();
-        router.replace("/game/round");
-    };
 
     return (
         <LinearGradient colors={["#1A1A2E", "#16213E", "#1A1A2E"]} style={{ flex: 1 }}>
@@ -72,7 +75,7 @@ export default function StartingScreen() {
                     </Text>
 
                     <View className="w-full">
-                        <Button label="EMPEZAR" size="xl" onPress={handleContinue} className="h-20" />
+                        <Button label="EMPEZAR" size="xl" onPress={advance} className="h-20" />
                     </View>
                 </Animated.View>
             </SafeAreaView>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, Modal, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useGameStore } from "../../store/useGameStore";
@@ -31,6 +31,19 @@ export default function GameRound() {
     // un toque: hay que confirmar la identidad primero.
     const [peekId, setPeekId] = useState<number | null>(null);
     const [peekConfirmed, setPeekConfirmed] = useState(false);
+
+    /**
+     * Avisa por vibración en la cuenta regresiva y al terminar.
+     *
+     * El teléfono queda sobre la mesa haciendo de reloj, así que nadie lo está
+     * mirando: antes llegaba a 0:00 y no pasaba absolutamente nada. El aviso
+     * dispara al cambiar el segundo mostrado, no dentro del intervalo, así que
+     * no depende de con qué frecuencia corra el reloj.
+     */
+    useEffect(() => {
+        if (timerSeconds === 0) haptics.warning();
+        else if (timerSeconds <= 10) haptics.light();
+    }, [timerSeconds, haptics]);
 
     if (!ready) return null;
 
