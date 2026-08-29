@@ -48,6 +48,14 @@ interface GameState {
     // --- sesión ---
     scores: SessionScore[];
     gamesPlayed: number;
+    /**
+     * Quiénes fueron infiltrados en la partida anterior.
+     *
+     * Vive en la capa de sesión y no en la de partida a propósito: `resetGame`
+     * limpia `players`, así que leer de ahí hacía que el sesgo anti-repetición
+     * nunca se aplicara en el flujo real.
+     */
+    lastImpostorIds: number[];
 
     // --- acciones de configuración ---
     setDeck: (deck: Deck) => void;
@@ -109,6 +117,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     scores: [],
     gamesPlayed: 0,
+    lastImpostorIds: [],
 
     setDeck: (deck) => set({ currentDeck: deck }),
 
@@ -130,7 +139,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     setTimerDuration: (duration) => set({ timerDuration: duration, timerDurationTouched: true }),
 
     startGame: () => {
-        const { currentDeck, playerCount, impostorCount, playerNames, players: previous } = get();
+        const { currentDeck, playerCount, impostorCount, playerNames, lastImpostorIds } = get();
         if (!currentDeck) return false;
 
         const { customDecks, markWordUsed, usedWordsFor } = useDeckStore.getState();
@@ -153,13 +162,14 @@ export const useGameStore = create<GameState>((set, get) => ({
             impostorCount,
             playerNames,
             secretWord: secret.text,
-            recentImpostorIds: previous.filter((p) => p.role === "Impostor").map((p) => p.id),
+            recentImpostorIds: lastImpostorIds,
         });
 
         markWordUsed(currentDeck.id, secret.text);
 
         set({
             players,
+            lastImpostorIds: players.filter((p) => p.role === "Impostor").map((p) => p.id),
             secretWord: secret.text,
             gamePhase: "reveal",
             currentPlayerIndex: 0,
@@ -249,7 +259,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         }));
     },
 
-    resetSession: () => set({ scores: [], gamesPlayed: 0 }),
+    resetSession: () => set({ scores: [], gamesPlayed: 0, lastImpostorIds: [] }),
 
     /**
      * Arranca el reloj guardando la hora de fin en vez de contar ticks.

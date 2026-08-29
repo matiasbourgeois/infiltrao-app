@@ -119,6 +119,31 @@ describe("reparto", () => {
         }
     });
 
+    it("evita que le toque infiltrado al mismo dos veces seguidas, atravesando resetGame", () => {
+        // El sesgo leía los roles de `players`, que `resetGame` limpia, así que
+        // en el flujo real —donde "otra partida" pasa por resetGame— no se
+        // aplicaba nunca. Por eso el test tiene que cruzar el reset.
+        let repeats = 0;
+        const runs = 400;
+
+        for (let i = 0; i < runs; i++) {
+            useGameStore.setState({ lastImpostorIds: [], scores: [], gamesPlayed: 0 });
+            newGame(4, 1);
+            const first = useGameStore.getState().players.find((p) => p.role === "Impostor")!.id;
+
+            useGameStore.getState().resetGame();
+            newGame(4, 1);
+            const second = useGameStore.getState().players.find((p) => p.role === "Impostor")!.id;
+
+            if (first === second) repeats++;
+        }
+
+        // Sin sesgo sería 25%. Con el desempate a dos barajadas, cerca del 6%.
+        expect(repeats / runs).toBeLessThan(0.16);
+        // Pero nunca cero: excluirlo del todo sería información explotable.
+        expect(repeats).toBeGreaterThan(0);
+    });
+
     it("no repite la palabra en partidas seguidas del mismo mazo", () => {
         const seen = new Set<string>();
         for (let i = 0; i < 25; i++) {
