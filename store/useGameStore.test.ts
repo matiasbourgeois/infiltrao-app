@@ -503,3 +503,29 @@ describe("empezar de nuevo", () => {
         expect(s.playerCount).toBe(5);
     });
 });
+
+describe("mazos propios y modo familiar", () => {
+    it("un mazo propio marcado como no apto no sale con el filtro activo", () => {
+        // El creador marcaba `family: true` en cada palabra sin ofrecer forma de
+        // decidirlo, así que el switch no filtraba nada de los mazos propios.
+        const mine: Deck = {
+            id: "mio",
+            name: "Interno",
+            icon: "🎯",
+            difficulty: "Medio",
+            isCustom: true,
+            words: Array.from({ length: 10 }, (_, i) => ({ text: `interna${i}`, family: false })),
+        };
+        useDeckStore.setState({ customDecks: [mine], usedWords: {} });
+        useSettingsStore.setState({ familyMode: true });
+
+        useGameStore.getState().setDeck(mine);
+        useGameStore.getState().setPlayerCount(4);
+        // Sin palabras aptas no hay partida posible, y eso es correcto: es
+        // preferible no arrancar a romper la promesa del switch.
+        expect(useGameStore.getState().startGame()).toBe(false);
+
+        useSettingsStore.setState({ familyMode: false });
+        expect(useGameStore.getState().startGame()).toBe(true);
+    });
+});

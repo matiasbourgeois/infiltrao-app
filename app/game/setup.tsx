@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+    Alert,
     View,
     Text,
     TouchableOpacity,
@@ -11,6 +12,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useGameStore } from "../../store/useGameStore";
+import { useSettingsStore } from "../../store/useSettingsStore";
 import { Button } from "../../components/Button";
 import { router } from "expo-router";
 import AlertTriangle from "lucide-react-native/icons/triangle-alert";
@@ -45,6 +47,7 @@ export default function GameSetup() {
     const setTimerDuration = useGameStore((s) => s.setTimerDuration);
     const startGame = useGameStore((s) => s.startGame);
 
+    const familyMode = useSettingsStore((s) => s.familyMode);
     const haptics = useHaptics();
     const insets = useSafeAreaInsets();
 
@@ -74,10 +77,22 @@ export default function GameSetup() {
             return;
         }
         setPlayerNames(localNames);
+
         if (!startGame()) {
+            // Único caso posible hoy: el Modo Familiar dejó el mazo sin
+            // palabras. Antes esto era un `haptics.error()` y nada más — el
+            // botón simplemente no hacía nada y no había forma de saber por qué.
             haptics.error();
+            Alert.alert(
+                "No hay palabras para jugar",
+                familyMode
+                    ? `"${currentDeck?.name}" no tiene palabras aptas para el Modo Familiar. Probá con otro mazo o apagá el modo en Ajustes.`
+                    : `"${currentDeck?.name}" se quedó sin palabras. Probá con otro mazo.`,
+                [{ text: "Entendido" }]
+            );
             return;
         }
+
         haptics.success();
         router.replace("/game/role-reveal");
     };
