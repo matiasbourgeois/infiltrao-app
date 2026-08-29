@@ -241,7 +241,7 @@ export default function CreateDeck() {
                                 <View className="flex-1 mr-4">
                                     <Text className="text-gray-900 font-black text-base">Apto para chicos</Text>
                                     <Text className="text-gray-500 font-medium text-xs leading-5 mt-0.5">
-                                        Si lo apagás, el mazo no sale cuando el Modo Familiar está activado.
+                                        Si lo apagás, sus palabras no salen con el Modo Familiar activado.
                                     </Text>
                                 </View>
                                 <Switch
@@ -309,7 +309,7 @@ export default function CreateDeck() {
 
                             {hasDupes && (
                                 <Text className="text-red-500 font-bold text-xs leading-5 mb-3 px-2">
-                                    Hay palabras repetidas. Sacá las repetidas.
+                                    Hay palabras repetidas. Sacá las de más.
                                 </Text>
                             )}
 

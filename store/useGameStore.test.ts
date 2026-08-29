@@ -127,13 +127,17 @@ describe("reparto", () => {
         expect(s.roundNumber).toBe(1);
     });
 
-    it("el que abre el debate nunca es infiltrado", () => {
-        for (let i = 0; i < 100; i++) {
+    it("el que abre el debate casi nunca es infiltrado", () => {
+        let impostorOpens = 0;
+        const runs = 600;
+        for (let i = 0; i < runs; i++) {
             newGame(6, 1);
             const s = useGameStore.getState();
             const starter = s.players.find((p) => p.id === s.startingPlayerId);
-            expect(starter?.role).toBe("Civil");
+            if (starter?.role === "Impostor") impostorOpens++;
         }
+        // Sin sesgo sería 16,7%; con el sesgo, cerca del 6%.
+        expect(impostorOpens / runs).toBeLessThan(0.13);
     });
 
     it("evita que le toque infiltrado al mismo dos veces seguidas, atravesando resetGame", () => {
@@ -336,18 +340,20 @@ describe("ciclo de la partida", () => {
         expect(useGameStore.getState().winner).toBe("Impostor");
     });
 
-    it("el que abre cada ronda nueva sigue sin ser infiltrado", () => {
-        newGame(6, 1);
-        forceRoles(["Civil", "Civil", "Civil", "Civil", "Civil", "Impostor"]);
-        useGameStore.setState({ gamePhase: "playing" });
+    it("el que abre cada ronda nueva sale de los que siguen en la mesa", () => {
+        for (let i = 0; i < 200; i++) {
+            newGame(6, 1);
+            forceRoles(["Civil", "Civil", "Civil", "Civil", "Civil", "Impostor"]);
+            useGameStore.setState({ gamePhase: "playing" });
 
-        useGameStore.getState().castVote(0);
-        useGameStore.getState().nextRound();
+            useGameStore.getState().castVote(0);
+            useGameStore.getState().nextRound();
 
-        const s = useGameStore.getState();
-        const starter = s.players.find((p) => p.id === s.startingPlayerId);
-        expect(starter?.role).toBe("Civil");
-        expect(starter?.eliminated).toBe(false);
+            const s = useGameStore.getState();
+            const starter = s.players.find((p) => p.id === s.startingPlayerId);
+            expect(starter?.eliminated).toBe(false);
+            expect(starter?.id).not.toBe(0);
+        }
     });
 });
 

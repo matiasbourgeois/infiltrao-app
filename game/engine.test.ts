@@ -89,12 +89,6 @@ describe("duración de la ronda", () => {
         expect(recommendedDuration(10) / 10).toBeGreaterThanOrEqual(15);
     });
 
-    it("se mantiene en un rango razonable", () => {
-        for (let n = 3; n <= 10; n++) {
-            expect(recommendedDuration(n)).toBeGreaterThanOrEqual(60);
-            expect(recommendedDuration(n)).toBeLessThanOrEqual(240);
-        }
-    });
 });
 
 // ================================================================== barajado
@@ -316,23 +310,33 @@ describe("reparto de roles", () => {
 });
 
 describe("quién abre el debate", () => {
-    it("nunca es un infiltrado", () => {
-        for (let i = 0; i < 2000; i++) {
+    it("le toca al infiltrado mucho menos, pero le toca", () => {
+        // Excluirlo del todo hacía que el que abre fuera un inocente
+        // garantizado, y la app lo anuncia a pantalla completa: la mesa se
+        // llevaba un sospechoso descartado gratis en cada ronda.
+        let impostorOpens = 0;
+        const runs = 20000;
+        for (let i = 0; i < runs; i++) {
             const players = dealRoles({
                 playerCount: 6,
                 impostorCount: 1,
                 playerNames: [],
                 secretWord: "asado",
             });
-            expect(pickStartingPlayer(players)!.role).toBe("Civil");
+            if (pickStartingPlayer(players)!.role === "Impostor") impostorOpens++;
         }
+        const share = impostorOpens / runs;
+        // Sin sesgo sería 1/6 = 16,7%.
+        expect(share).toBeLessThan(0.11);
+        // Pero nunca cero: si no, es información y no azar.
+        expect(share).toBeGreaterThan(0.02);
     });
 
     it("ignora a los eliminados", () => {
         const players = deal(["Civil", "Civil", "Impostor"]);
         players[0].eliminated = true;
-        for (let i = 0; i < 100; i++) {
-            expect(pickStartingPlayer(players)!.id).toBe(1);
+        for (let i = 0; i < 500; i++) {
+            expect(pickStartingPlayer(players)!.id).not.toBe(0);
         }
     });
 

@@ -39,7 +39,7 @@ npm test           # sólo los tests
 npx expo-doctor    # salud del proyecto Expo
 ```
 
-Todo esto corre también en CI en cada push.
+Todo esto corre en CI en cada push a `main` y en cada pull request.
 
 ## Cómo está armado
 
@@ -80,10 +80,12 @@ entre sí, no cuando son obscuras.
 
 ## Notas
 
-- Sin red, sin analytics, sin SDKs de terceros. Nada sale del dispositivo.
+- **Sin analytics, sin SDKs de terceros, sin cuentas.** Lo que jugás no sale del
+  dispositivo: los mazos, los nombres y el marcador viven en el almacenamiento
+  local.
+- La única conexión saliente es `expo-updates`, que al abrir la app consulta si
+  hay una versión nueva. Es lo que permite publicar mazos sin esperar la
+  revisión de las tiendas. Si preferís cero red, sacá `expo-updates` de las
+  dependencias y el bloque `updates` de `app.json`.
 - Los íconos se importan de a uno (ver `metro.config.js`): el barrel de lucide
   metía 1.668 íconos en el bundle para los 33 que se usan.
-
-## Licencia
-
-MIT

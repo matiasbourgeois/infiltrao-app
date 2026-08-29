@@ -123,18 +123,28 @@ describe("pantallas fuera de partida", () => {
         ["Biblioteca de mazos", DecksIndex],
         ["Creador de mazos", DeckCreate],
     ])("%s renderiza", (_name, Component) => {
-        const tree = render(Component as React.ComponentType);
-        expect(tree.toJSON()).toBeTruthy();
-        act(() => tree.unmount());
+        expectRendered(render(Component as React.ComponentType));
     });
 
     it("la configuración de partida renderiza con un mazo elegido", () => {
         useGameStore.getState().setDeck(testDeck);
-        const tree = render(GameSetup);
-        expect(tree.toJSON()).toBeTruthy();
-        act(() => tree.unmount());
+        expectRendered(render(GameSetup));
     });
 });
+
+/**
+ * Verifica que la pantalla haya puesto algo adentro del provider.
+ *
+ * `toJSON()` no sirve para esto: devuelve el `SafeAreaProvider` del propio
+ * test, que existe siempre. Con esa aserción, una pantalla que renderiza
+ * `null` —porque su guarda de fase rebota, por ejemplo— pasaba el test igual.
+ */
+function expectRendered(tree: renderer.ReactTestRenderer) {
+    const root = tree.toJSON() as renderer.ReactTestRendererJSON;
+    expect(root).toBeTruthy();
+    expect(root.children).not.toBeNull();
+    act(() => tree.unmount());
+}
 
 describe("pantallas de partida", () => {
     it.each([
@@ -154,9 +164,7 @@ describe("pantallas de partida", () => {
             useGameStore.setState({ winner: "Civiles" });
         }
 
-        const tree = render(Component as React.ComponentType);
-        expect(tree.toJSON()).toBeTruthy();
-        act(() => tree.unmount());
+        expectRendered(render(Component as React.ComponentType));
     });
 });
 
@@ -168,6 +176,7 @@ describe("la guarda de fase", () => {
         ["Eliminación", Elimination],
         ["Resultado", Result],
         ["Revelación de roles", RoleReveal],
+        ["Quién empieza", Starting],
     ])("%s no renderiza nada y manda a la home si se abre en frío", (_name, Component) => {
         // Es el caso del deep link: `infiltrao://game/round` sin partida.
         // Antes quedaba una pantalla en blanco sin salida.

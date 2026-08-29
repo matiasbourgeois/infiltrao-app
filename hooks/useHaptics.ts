@@ -20,7 +20,7 @@ const notify = (type: Haptics.NotificationFeedbackType) => () => {
     if (isEnabled()) Haptics.notificationAsync(type);
 };
 
-export const haptics = {
+const haptics = {
     light: impact(Haptics.ImpactFeedbackStyle.Light),
     medium: impact(Haptics.ImpactFeedbackStyle.Medium),
     heavy: impact(Haptics.ImpactFeedbackStyle.Heavy),
@@ -29,6 +29,4 @@ export const haptics = {
     warning: notify(Haptics.NotificationFeedbackType.Warning),
 };
 
-export type HapticsApi = typeof haptics;
-
-export const useHaptics = (): HapticsApi => haptics;
+export const useHaptics = () => haptics;

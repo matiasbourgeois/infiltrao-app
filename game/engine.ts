@@ -1,8 +1,6 @@
 import { Deck, Player, PlayerRole, VoteOutcome, Winner, Word } from "../types/game";
 import { MIX_DECK_ID } from "../data/decks";
 
-export { MIX_DECK_ID };
-
 /**
  * Reglas del juego, como funciones puras.
  *
@@ -213,16 +211,39 @@ export function dealRoles({
 }
 
 /**
- * Elige quién abre el debate, excluyendo a los infiltraos.
+ * Cuánto menos probable es que abra el debate un infiltrado.
  *
  * Abrir sin conocer la palabra y sin ninguna pista previa es la peor posición
  * del juego: al infiltrado lo agarran en el primer turno y la ronda se muere
- * antes de empezar.
+ * antes de empezar. Pero tiene que seguir siendo posible.
+ */
+const IMPOSTOR_START_WEIGHT = 0.35;
+
+/**
+ * Elige quién abre el debate, con sesgo en contra de los infiltraos.
+ *
+ * Es un sesgo y no una exclusión, y la diferencia es todo el juego. Excluirlos
+ * hacía que el que abre fuera un inocente **garantizado**, y la app lo anuncia
+ * a pantalla completa y lo deja fijo durante toda la ronda: la mesa recibía un
+ * sospechoso descartado gratis, cada ronda, sin deducir nada. Con seis
+ * jugadores eso le sacaba un sexto al problema antes de empezar.
+ *
+ * Con el peso actual, en una mesa de seis con un infiltrado abre el infiltrado
+ * en torno al 6% de las rondas: suficientemente raro para que no arruine la
+ * partida, suficientemente posible para que no se pueda descartar a nadie.
  */
 export function pickStartingPlayer(players: readonly Player[], rng: Rng = defaultRng): Player | undefined {
-    const alive = players.filter((p) => !p.eliminated);
-    const civilians = alive.filter((p) => p.role === "Civil");
-    return pick(civilians.length > 0 ? civilians : alive, rng);
+    const inPlay = alive(players);
+    if (inPlay.length === 0) return undefined;
+
+    const weights = inPlay.map((p) => (p.role === "Impostor" ? IMPOSTOR_START_WEIGHT : 1));
+    const total = weights.reduce((a, b) => a + b, 0);
+    let target = rng() * total;
+    for (let i = 0; i < inPlay.length; i++) {
+        target -= weights[i];
+        if (target <= 0) return inPlay[i];
+    }
+    return inPlay[inPlay.length - 1];
 }
 
 // ---------------------------------------------------------------- votación

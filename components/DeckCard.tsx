@@ -15,7 +15,7 @@ import { useSettingsStore } from "../store/useSettingsStore";
 interface DeckCardProps {
     deck: Deck | null;
     isPlaceholder?: boolean;
-    /** Sin handler la tarjeta se renderiza inerte, no como un botón que no hace nada. */
+    /** En la variante de lista, sin handler la tarjeta se renderiza inerte. */
     onPress?: () => void;
     isSelected?: boolean;
     variant?: "carousel" | "list";

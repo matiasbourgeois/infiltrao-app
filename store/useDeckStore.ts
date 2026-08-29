@@ -19,7 +19,6 @@ interface DeckStore {
     /** Palabras ya jugadas, por id de mazo. */
     usedWords: Record<string, string[]>;
 
-    allDecks: () => Deck[];
     addDeck: (deck: Deck) => void;
     updateDeck: (deck: Deck) => void;
     deleteDeck: (id: string) => void;
@@ -34,8 +33,6 @@ export const useDeckStore = create<DeckStore>()(
         (set, get) => ({
             customDecks: [],
             usedWords: {},
-
-            allDecks: () => [...INITIAL_DECKS, ...get().customDecks],
 
             addDeck: (deck) =>
                 set((state) => ({

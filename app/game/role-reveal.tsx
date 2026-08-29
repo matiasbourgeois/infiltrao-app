@@ -252,18 +252,21 @@ function RoleCard({ isImpostor, secretWord }: { isImpostor: boolean; secretWord:
                         </Text>
                     </View>
 
-                    <View className="bg-black/20 px-5 py-4 rounded-[24px] border border-white/20 w-full mt-5 min-h-[104px] justify-center">
-                        {isImpostor ? (
-                            <Text className="text-white/90 font-bold text-center text-sm leading-6">
-                                Sos el Infiltrao. Escuchá las pistas, disimulá y tratá de deducirla. Si te
-                                votan, te queda una última chance de arriesgarla y robarles la partida.
-                            </Text>
-                        ) : (
-                            <Text className="text-white/90 font-bold text-center text-sm leading-6">
-                                En tu turno decí una palabra relacionada, pero no tan obvia. Si votan al
-                                Infiltrao, todavía puede arriesgar la palabra y robarles la partida.
-                            </Text>
-                        )}
+                    {/*
+                     * Alto fijo, no mínimo. Los dos textos tienen largo distinto
+                     * y en algunos anchos caían en distinta cantidad de líneas,
+                     * así que la tarjeta cambiaba de alto según el rol y su
+                     * borde se corría contra la barra de progreso de arriba.
+                     */}
+                    <View className="bg-black/20 px-5 rounded-[24px] border border-white/20 w-full mt-5 h-[116px] justify-center">
+                        <Text
+                            className="text-white/90 font-bold text-center text-sm leading-6"
+                            maxFontSizeMultiplier={1.2}
+                        >
+                            {isImpostor
+                                ? "Sos el Infiltrao: no sabés la palabra. Escuchá, disimulá y tratá de deducirla. Si te votan, podés arriesgarla y robarles la partida."
+                                : "Decí una palabra relacionada, pero no tan obvia. Si votan al Infiltrao, él todavía puede arriesgar la palabra y robarles la partida."}
+                        </Text>
                     </View>
                 </View>
             </View>

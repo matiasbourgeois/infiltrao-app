@@ -75,10 +75,16 @@ export default function ResultScreen() {
     /** Revancha de verdad: mismo mazo, misma mesa, un solo toque. */
     const handleRematch = () => {
         if (leaving.current) return;
-        leaving.current = true;
         haptics.success();
-        if (startGame()) router.replace("/game/role-reveal");
-        else goHome();
+        if (startGame()) {
+            // La traba se pone recién acá: puesta antes, el `goHome` de abajo
+            // se auto-cancelaba y la pantalla quedaba congelada, con los dos
+            // botones y el botón de atrás muertos.
+            leaving.current = true;
+            router.replace("/game/role-reveal");
+        } else {
+            goHome();
+        }
     };
 
     return (

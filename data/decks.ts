@@ -3,7 +3,7 @@ import { Deck, Word } from "../types/game";
 /**
  * Mazos base.
  *
- * Dos cosas que conviene tener presentes al editar esto:
+ * Tres cosas que conviene tener presentes al editar esto:
  *
  * `cluster` marca palabras que se cluean con las mismas pistas. Si un mazo
  * tiene seis sinónimos de "mentiroso", cualquier pista sirve para todos: la
