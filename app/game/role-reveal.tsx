@@ -258,7 +258,20 @@ function RoleCard({ isImpostor, secretWord }: { isImpostor: boolean; secretWord:
                      * así que la tarjeta cambiaba de alto según el rol.
                      */}
                     <View style={styles.roleNote}>
-                        <Text variant="small" tone="onAccent" center>
+                        {/*
+                         * El texto se encoge para entrar en la caja en vez de
+                         * desbordarla: con la fuente del sistema en grande, seis
+                         * líneas no entran en 116px, y si una versión desborda y
+                         * la otra no, la forma delata el rol.
+                         */}
+                        <Text
+                            variant="small"
+                            tone="onAccent"
+                            center
+                            numberOfLines={6}
+                            adjustsFontSizeToFit
+                            maxFontSizeMultiplier={1.2}
+                        >
                             {isImpostor
                                 ? "Sos el Infiltrao: no sabés la palabra. Escuchá, disimulá y tratá de deducirla. Si te votan, podés arriesgarla y robarles la partida."
                                 : "Decí una palabra relacionada, pero no tan obvia. Si votan al Infiltrao, él todavía puede arriesgar la palabra y robarles la partida."}
