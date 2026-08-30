@@ -39,6 +39,8 @@ const SCANNER_MAX = 168;
 /** Cuántos anillos salen expandiéndose. */
 const PINGS = [0, 1, 2];
 const PING_CYCLE = 2600;
+/** Separación entre las líneas de la trama de escáner. */
+const SCANLINE_GAP = 10;
 /** Lo que tarda la carta en volver a taparse. */
 const CLOSE_MS = 300;
 
@@ -102,8 +104,15 @@ export function RevealCard({ revealed, onReveal, isImpostor, secretWord }: Revea
         ],
     }));
 
-    // El cambio de cara va por opacidad además de `backfaceVisibility`: en
-    // Android la cara de atrás se filtraba a través de la de adelante.
+    /**
+     * El cambio de cara va por opacidad, no por `backfaceVisibility`.
+     *
+     * En Android esa propiedad mira la rotación *propia* de la vista y no la
+     * acumulada con la de sus padres. La cara de atrás lleva su propio
+     * `rotateY: 180deg` —el que la desespeja para que el texto no salga en
+     * espejo—, así que Android la daba por dada vuelta y la escondía siempre:
+     * al destapar la carta no se veía nada, sólo el botón de pasar el celu.
+     */
     const coverStyle = useAnimatedStyle(() => ({ opacity: flip.value < 0.5 ? 1 : 0 }));
     const roleStyle = useAnimatedStyle(() => ({ opacity: flip.value < 0.5 ? 0 : 1 }));
     const flashStyle = useAnimatedStyle(() => ({ opacity: flash.value * 0.6 }));
@@ -111,7 +120,8 @@ export function RevealCard({ revealed, onReveal, isImpostor, secretWord }: Revea
     return (
         <Animated.View style={[styles.wrap, containerStyle]}>
             <Animated.View
-                style={[StyleSheet.absoluteFill, styles.face, coverStyle]}
+                testID="reveal-cover"
+                style={[StyleSheet.absoluteFill, coverStyle]}
                 // Con la carta dada vuelta, el lector de pantalla no tiene que
                 // seguir ofreciendo "revelar mi rol".
                 accessibilityElementsHidden={revealed}
@@ -121,7 +131,8 @@ export function RevealCard({ revealed, onReveal, isImpostor, secretWord }: Revea
             </Animated.View>
 
             <Animated.View
-                style={[StyleSheet.absoluteFill, styles.face, styles.backFace, roleStyle]}
+                testID="reveal-role"
+                style={[StyleSheet.absoluteFill, styles.backFace, roleStyle]}
                 pointerEvents="none"
                 accessibilityElementsHidden={!revealed}
                 importantForAccessibility={revealed ? "auto" : "no-hide-descendants"}
@@ -151,6 +162,21 @@ function Cover({ onReveal, idle }: { onReveal: () => void; idle: boolean }) {
     const onSlotLayout = (event: LayoutChangeEvent) => {
         const { width, height } = event.nativeEvent.layout;
         setSlot(Math.min(width, height));
+    };
+
+    /**
+     * El tamaño de la carta, para dibujar el fondo con números y no con "100%".
+     *
+     * Con porcentajes, react-native-svg los resuelve contra un ancho que no
+     * conoce —el `<Svg>` no tiene medida propia, sólo un estilo que lo estira—,
+     * y las líneas terminaban cortadas antes del borde derecho: quedaba una
+     * franja vacía adentro del cuadro.
+     */
+    const [box, setBox] = useState({ width: 0, height: 0 });
+
+    const onCoverLayout = (event: LayoutChangeEvent) => {
+        const { width, height } = event.nativeEvent.layout;
+        setBox({ width, height });
     };
 
     /** Late. Es lo que hace que el lector parezca encendido y esperando. */
@@ -208,23 +234,47 @@ function Cover({ onReveal, idle }: { onReveal: () => void; idle: boolean }) {
             accessibilityRole="button"
             accessibilityLabel="Revelar mi rol"
             style={({ pressed }) => [styles.cover, pressed && styles.coverPressed]}
+            onLayout={onCoverLayout}
         >
             <LinearGradient colors={gradients.dim} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
 
             {/* Resplandor y trama de líneas: el fondo del lector. */}
-            <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-                <Defs>
-                    <RadialGradient id="reveal-glow" cx="50%" cy="42%" r="62%">
-                        <Stop offset="0" stopColor={colors.accent} stopOpacity="0.34" />
-                        <Stop offset="0.5" stopColor={colors.accent} stopOpacity="0.08" />
-                        <Stop offset="1" stopColor={colors.accent} stopOpacity="0" />
-                    </RadialGradient>
-                </Defs>
-                <Rect x="0" y="0" width="100%" height="100%" fill="url(#reveal-glow)" />
-                {Array.from({ length: 40 }, (_, i) => (
-                    <Line key={i} x1="0" x2="100%" y1={i * 10 + 4} y2={i * 10 + 4} stroke={colors.text} strokeOpacity={0.035} strokeWidth={1} />
-                ))}
-            </Svg>
+            {box.width > 0 ? (
+                // El SVG va envuelto en vez de estirado con `absoluteFill`:
+                // `Svg` mete `width`/`height` en su propio estilo, y mezclarlos
+                // con los cuatro bordes en cero deja el tamaño a criterio del
+                // layout. Acá las medidas son las que se midieron, y nada más.
+                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                    <Svg width={box.width} height={box.height}>
+                        <Defs>
+                            <RadialGradient
+                                id="reveal-glow"
+                                cx={box.width / 2}
+                                cy={box.height * 0.42}
+                                r={Math.max(box.width, box.height) * 0.62}
+                                gradientUnits="userSpaceOnUse"
+                            >
+                                <Stop offset="0" stopColor={colors.accent} stopOpacity="0.34" />
+                                <Stop offset="0.5" stopColor={colors.accent} stopOpacity="0.08" />
+                                <Stop offset="1" stopColor={colors.accent} stopOpacity="0" />
+                            </RadialGradient>
+                        </Defs>
+                        <Rect x={0} y={0} width={box.width} height={box.height} fill="url(#reveal-glow)" />
+                        {Array.from({ length: Math.ceil(box.height / SCANLINE_GAP) }, (_, i) => (
+                            <Line
+                                key={i}
+                                x1={0}
+                                x2={box.width}
+                                y1={i * SCANLINE_GAP + 4}
+                                y2={i * SCANLINE_GAP + 4}
+                                stroke={colors.text}
+                                strokeOpacity={0.035}
+                                strokeWidth={1}
+                            />
+                        ))}
+                    </Svg>
+                </View>
+            ) : null}
 
             <View style={styles.scannerSlot} onLayout={onSlotLayout}>
                 {slot > 0 ? (
@@ -402,7 +452,8 @@ const styles = StyleSheet.create({
     // Ocupa el hueco que le deje la pantalla, con un techo: las dos caras van
     // superpuestas en absoluto, así que el alto lo tiene que fijar el contenedor.
     wrap: { width: "100%", flex: 1, maxHeight: 420 },
-    face: { backfaceVisibility: "hidden" },
+    // Los 180° propios se suman a los del contenedor: 360, o sea derecha. Sin
+    // esto la cara revelada saldría en espejo.
     backFace: { transform: [{ rotateY: "180deg" }] },
     flash: { backgroundColor: colors.accentBright, borderRadius: radius.xxl },
 

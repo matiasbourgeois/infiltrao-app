@@ -1,5 +1,5 @@
 import React from "react";
-import { AppState } from "react-native";
+import { AppState, StyleSheet } from "react-native";
 import renderer, { act } from "react-test-renderer";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useGameStore } from "../store/useGameStore";
@@ -343,6 +343,25 @@ describe("la revelación de roles", () => {
         const tree = render(RoleReveal);
 
         expect(textOf(tree)).not.toContain("Esto te tocó");
+        act(() => tree.unmount());
+    });
+
+    it("ninguna cara de la carta usa backfaceVisibility", () => {
+        // Es un caso de Android que costó un build entero: esa propiedad mira la
+        // rotación *propia* de la vista y no la acumulada con la de sus padres.
+        // La cara de atrás lleva su propio `rotateY: 180deg` para no salir en
+        // espejo, así que Android la daba por dada vuelta y la escondía siempre:
+        // al destapar la carta no se veía nada. El cambio de cara lo hace la
+        // opacidad, que no depende de la plataforma.
+        seedGame("reveal");
+        forceRevealOrder([0, 1, 2, 3, 4]);
+        const tree = render(RoleReveal);
+
+        for (const id of ["reveal-cover", "reveal-role"]) {
+            const face = tree.root.findAll((node) => node.props?.testID === id, { deep: false })[0];
+            expect(face).toBeTruthy();
+            expect(StyleSheet.flatten(face.props.style).backfaceVisibility).toBeUndefined();
+        }
         act(() => tree.unmount());
     });
 
