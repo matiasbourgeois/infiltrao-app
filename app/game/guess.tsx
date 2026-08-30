@@ -1,22 +1,25 @@
 import { useRef, useState } from "react";
-import { Alert, View, Text, TextInput, KeyboardAvoidingView, Platform } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { MotiView } from "moti";
+import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
 import ShieldAlert from "lucide-react-native/icons/shield-alert";
 import { useGameStore } from "../../store/useGameStore";
 import { useAbandonGame, useGameGuard } from "../../hooks/useGameGuard";
 import { useHaptics } from "../../hooks/useHaptics";
-import { Button } from "../../components/Button";
-import { GRADIENTS } from "../../constants/theme";
+import { Screen } from "../../ui/Screen";
+import { Text } from "../../ui/Text";
+import { Button } from "../../ui/Button";
+import { Field } from "../../ui/Field";
+import { useDialog } from "../../ui/Dialog";
+import { colors, elevation, gradients, motion, radius, space } from "../../theme/tokens";
 
 /**
  * La última chance del infiltrao descubierto.
  *
  * La carta de rol le venía prometiendo "descubrí la palabra antes que te voten"
- * y no existía ninguna forma de arriesgarla: deducirla no servía absolutamente
- * de nada. Ésta es la jugada característica del género y ahora está.
+ * y no existía ninguna forma de arriesgarla: deducirla no servía de nada. Ésta
+ * es la jugada característica del género.
  */
 export default function GuessScreen() {
     const ready = useGameGuard("guess");
@@ -26,6 +29,7 @@ export default function GuessScreen() {
     const lastEliminatedId = useGameStore((s) => s.lastEliminatedId);
     const submitGuess = useGameStore((s) => s.submitGuess);
     const haptics = useHaptics();
+    const dialog = useDialog();
 
     const [guess, setGuess] = useState("");
     // La navegación es diferida, así que el botón sigue vivo un commit más.
@@ -58,82 +62,111 @@ export default function GuessScreen() {
             submit();
             return;
         }
-        Alert.alert("¿Paso sin arriesgar?", "Si no arriesgás, se resuelve la partida sin tu intento.", [
-            { text: "Sigo pensando", style: "cancel" },
-            {
-                text: "Paso",
-                style: "destructive",
-                onPress: () => {
-                    submitted.current = true;
-                    submit();
+        dialog.show({
+            title: "¿Pasás sin arriesgar?",
+            message: "Si no arriesgás, se resuelve la partida sin tu intento.",
+            tone: "warn",
+            actions: [
+                { label: "Sigo pensando", tone: "glass" },
+                {
+                    label: "Paso",
+                    tone: "warn",
+                    primary: true,
+                    onPress: () => {
+                        submitted.current = true;
+                        submit();
+                    },
                 },
-            },
-        ]);
+            ],
+        });
     };
 
     return (
-        <View className="flex-1">
-            <LinearGradient colors={GRADIENTS.secondary} style={{ position: "absolute", inset: 0 }} />
+        <Screen tint="warn" still>
+            <KeyboardAvoidingView
+                behavior={Platform.OS === "ios" ? "padding" : undefined}
+                style={styles.flex}
+            >
+                <View style={styles.body}>
+                    <Animated.View entering={ZoomIn.springify().damping(16)} style={[styles.icon, elevation.glowWarn]}>
+                        <LinearGradient
+                            colors={gradients.warn}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                            style={StyleSheet.absoluteFill}
+                        />
+                        <ShieldAlert size={34} color={colors.textOnAccent} />
+                    </Animated.View>
 
-            <SafeAreaView className="flex-1">
-                <KeyboardAvoidingView
-                    behavior={Platform.OS === "ios" ? "padding" : undefined}
-                    className="flex-1"
-                >
-                    <View className="flex-1 px-8 justify-center">
-                        <MotiView from={{ opacity: 0, translateY: 20 }} animate={{ opacity: 1, translateY: 0 }}>
-                            <View className="items-center mb-8">
-                                <View className="bg-white/20 p-6 rounded-full mb-5">
-                                    <ShieldAlert size={54} color="white" />
-                                </View>
-                                <Text className="text-white/70 font-black text-[11px] uppercase tracking-[4px] mb-2">
-                                    Cayó el Infiltrao
-                                </Text>
-                                <Text
-                                    className="text-white text-5xl font-black tracking-tighter text-center"
-                                    numberOfLines={2}
-                                    adjustsFontSizeToFit
-                                >
-                                    {caught?.name.toUpperCase()}
-                                </Text>
-                            </View>
+                    <Animated.View entering={FadeIn.delay(80).duration(motion.base)} style={styles.headline}>
+                        <Text variant="label" tone="warn" center>
+                            Cayó el Infiltrao
+                        </Text>
+                        <Text variant="display" center numberOfLines={2} adjustsFontSizeToFit style={styles.name}>
+                            {caught?.name.toUpperCase()}
+                        </Text>
+                    </Animated.View>
 
-                            <View className="bg-black/20 rounded-[32px] p-7 border border-white/20">
-                                <Text className="text-white font-black text-center text-lg leading-7 mb-2">
-                                    Última chance
-                                </Text>
-                                <Text className="text-white/90 font-medium text-center text-sm leading-6 mb-6">
-                                    Si adivinás la palabra clave, les robás la partida. Pasale el celular
-                                    sólo a {caught?.name ?? "quien cayó"}.
-                                </Text>
+                    <Animated.View entering={FadeIn.delay(160).duration(motion.base)} style={styles.panel}>
+                        <Text variant="heading" center>
+                            Última chance
+                        </Text>
+                        <Text variant="small" tone="muted" center style={styles.explain}>
+                            Si adivinás la palabra clave, les robás la partida. Pasale el celular sólo a{" "}
+                            {caught?.name ?? "quien cayó"}.
+                        </Text>
 
-                                <TextInput
-                                    className="bg-white text-2xl font-black text-gray-900 text-center py-5 px-4 rounded-[24px]"
-                                    placeholder="Escribí la palabra"
-                                    placeholderTextColor="#CBD5E1"
-                                    value={guess}
-                                    onChangeText={setGuess}
-                                    autoCapitalize="none"
-                                    autoCorrect={false}
-                                    returnKeyType="done"
-                                    onSubmitEditing={handleSubmit}
-                                    accessibilityLabel="Tu intento de adivinar la palabra clave"
-                                />
-                            </View>
+                        <Field
+                            value={guess}
+                            onChangeText={setGuess}
+                            placeholder="Escribí la palabra"
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            returnKeyType="done"
+                            onSubmitEditing={handleSubmit}
+                            accessibilityLabel="Tu intento de adivinar la palabra clave"
+                            containerStyle={styles.input}
+                            style={styles.inputText}
+                        />
+                    </Animated.View>
+                </View>
 
-                            <View className="mt-8">
-                                <Button
-                                    label={guess.trim() ? "ARRIESGAR" : "NO SÉ, PASO"}
-                                    size="xl"
-                                    variant="primary"
-                                    onPress={handleSubmit}
-                                    className="h-20"
-                                />
-                            </View>
-                        </MotiView>
-                    </View>
-                </KeyboardAvoidingView>
-            </SafeAreaView>
-        </View>
+                <View style={styles.footer}>
+                    <Button
+                        label={guess.trim() ? "Arriesgar" : "No sé, paso"}
+                        variant={guess.trim() ? "warn" : "glass"}
+                        onPress={handleSubmit}
+                    />
+                </View>
+            </KeyboardAvoidingView>
+        </Screen>
     );
 }
+
+const styles = StyleSheet.create({
+    flex: { flex: 1 },
+    body: { flex: 1, alignItems: "center", justifyContent: "center" },
+    icon: {
+        width: 78,
+        height: 78,
+        borderRadius: radius.pill,
+        overflow: "hidden",
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    headline: { marginTop: space.xl, alignItems: "center", alignSelf: "stretch" },
+    name: { marginTop: space.sm },
+    panel: {
+        alignSelf: "stretch",
+        marginTop: space.xxl,
+        padding: space.xl,
+        borderRadius: radius.xl,
+        backgroundColor: colors.surface,
+        borderWidth: StyleSheet.hairlineWidth * 2,
+        borderColor: colors.hairline,
+    },
+    explain: { marginTop: space.sm, marginBottom: space.xl },
+    input: { minHeight: 62 },
+    inputText: { fontSize: 20, textAlign: "center" },
+    footer: { paddingBottom: space.xl },
+});

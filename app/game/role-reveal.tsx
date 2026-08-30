@@ -1,16 +1,19 @@
 import { useState } from "react";
-import { View, Text, TouchableOpacity } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useGameStore } from "../../store/useGameStore";
-import { Button } from "../../components/Button";
+import { Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
+import Animated, { FadeIn, FadeInDown, FadeOut, ZoomIn } from "react-native-reanimated";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
 import Fingerprint from "lucide-react-native/icons/fingerprint-pattern";
-import { COLORS, GRADIENTS } from "../../constants/theme";
-import { MotiView } from "moti";
-import { useHaptics } from "../../hooks/useHaptics";
+import EyeOff from "lucide-react-native/icons/eye-off";
+import { useGameStore } from "../../store/useGameStore";
 import { useAbandonGame, useGameGuard } from "../../hooks/useGameGuard";
-import { LinearGradient } from "expo-linear-gradient";
+import { useHaptics } from "../../hooks/useHaptics";
+import { Screen } from "../../ui/Screen";
+import { Text } from "../../ui/Text";
+import { Button } from "../../ui/Button";
+import { Progress } from "../../ui/Progress";
+import { colors, elevation, gradients, motion, radius, space } from "../../theme/tokens";
 
 type Step = "handoff" | "hidden" | "shown";
 
@@ -34,7 +37,7 @@ export default function RoleReveal() {
 
     const isLast = currentPlayerIndex >= players.length - 1;
 
-    const handleNext = () => {
+    const next = () => {
         haptics.medium();
         if (isLast) {
             router.replace("/game/starting");
@@ -45,89 +48,76 @@ export default function RoleReveal() {
     };
 
     return (
-        <View className="flex-1 bg-white">
-            <LinearGradient colors={["#FDFCFE", "#F5F3FF"]} style={{ position: "absolute", inset: 0 }} />
+        // Fondo quieto: acá el movimiento distrae justo en el momento en que más
+        // hay que mirar la pantalla.
+        <Screen still>
+            <View style={styles.progress}>
+                <Progress
+                    value={(currentPlayerIndex + 1) / players.length}
+                    label={`Jugador ${currentPlayerIndex + 1} de ${players.length}`}
+                    now={currentPlayerIndex + 1}
+                    total={players.length}
+                />
+            </View>
 
-            <SafeAreaView className="flex-1">
-                <View className="flex-1 px-8 pt-6">
-                    <View
-                        className="flex-row h-1.5 bg-gray-100 rounded-full mb-8 overflow-hidden"
-                        accessibilityRole="progressbar"
-                        accessibilityLabel={`Jugador ${currentPlayerIndex + 1} de ${players.length}`}
-                        accessibilityValue={{ min: 1, max: players.length, now: currentPlayerIndex + 1 }}
-                    >
-                        <MotiView
-                            animate={{ width: `${((currentPlayerIndex + 1) / players.length) * 100}%` }}
-                            transition={{ type: "spring", damping: 15 }}
-                            className="h-full bg-primary"
-                        />
+            {step === "handoff" ? (
+                <Handoff
+                    key={`handoff-${player.id}`}
+                    name={player.name}
+                    index={currentPlayerIndex}
+                    total={players.length}
+                    onReady={() => {
+                        haptics.light();
+                        setStep("hidden");
+                    }}
+                />
+            ) : (
+                <>
+                    <Animated.View entering={FadeIn.duration(motion.quick)} style={styles.who}>
+                        <Text variant="label" tone="accent">
+                            Jugador {currentPlayerIndex + 1} de {players.length}
+                        </Text>
+                        <Text variant="title" numberOfLines={1} adjustsFontSizeToFit style={styles.whoName}>
+                            {player.name.toUpperCase()}
+                        </Text>
+                    </Animated.View>
+
+                    <View style={styles.stage}>
+                        {step === "hidden" ? (
+                            <Cover
+                                key={`cover-${player.id}`}
+                                onReveal={() => {
+                                    haptics.heavy();
+                                    setStep("shown");
+                                }}
+                            />
+                        ) : (
+                            <RoleCard
+                                key={`role-${player.id}`}
+                                isImpostor={player.role === "Impostor"}
+                                secretWord={player.secretWord}
+                            />
+                        )}
                     </View>
 
-                    {step === "handoff" ? (
-                        <Handoff
-                            name={player.name}
-                            index={currentPlayerIndex}
-                            total={players.length}
-                            onReady={() => {
-                                haptics.light();
-                                setStep("hidden");
-                            }}
-                        />
-                    ) : (
-                        <>
-                            <View className="mb-6 items-center">
-                                <View className="bg-primary/10 px-6 py-2 rounded-full mb-3">
-                                    <Text className="text-primary font-black text-[11px] uppercase tracking-[4px]">
-                                        Jugador {currentPlayerIndex + 1} de {players.length}
-                                    </Text>
-                                </View>
-                                <Text
-                                    className="text-4xl font-black text-gray-900 tracking-tighter"
-                                    numberOfLines={1}
-                                    adjustsFontSizeToFit
-                                >
-                                    {player.name.toUpperCase()}
-                                </Text>
-                            </View>
-
-                            <View className="flex-1 justify-center items-center py-4">
-                                {step === "hidden" ? (
-                                    <HiddenCard
-                                        onReveal={() => {
-                                            haptics.heavy();
-                                            setStep("shown");
-                                        }}
-                                    />
-                                ) : (
-                                    <RoleCard
-                                        isImpostor={player.role === "Impostor"}
-                                        secretWord={player.secretWord}
-                                    />
-                                )}
-                            </View>
-
-                            <View className="pb-8 pt-4 min-h-[100px] justify-end">
-                                {step === "shown" && (
-                                    <MotiView from={{ opacity: 0, translateY: 20 }} animate={{ opacity: 1, translateY: 0 }}>
-                                        <Button
-                                            label={isLast ? "EMPEZAR LA RONDA" : "LISTO, PASAR EL CELU"}
-                                            size="xl"
-                                            onPress={handleNext}
-                                            // El color del botón era el del rol, así que la variante
-                                            // delataba quién era infiltrado desde el otro lado de la
-                                            // mesa. Ahora es siempre la misma.
-                                            variant="primary"
-                                            icon={<ArrowRight size={24} color="white" />}
-                                            className="h-20"
-                                        />
-                                    </MotiView>
-                                )}
-                            </View>
-                        </>
-                    )}
-                </View>
-            </SafeAreaView>
-        </View>
+                    <View style={styles.footer}>
+                        {step === "shown" && (
+                            <Animated.View entering={FadeInDown.duration(motion.base)}>
+                                <Button
+                                    label={isLast ? "Empezar la ronda" : "Listo, pasar el celu"}
+                                    onPress={next}
+                                    // Siempre la misma variante: el color del botón
+                                    // era el del rol, así que lo delataba desde el
+                                    // otro lado de la mesa.
+                                    variant="primary"
+                                    icon={<ArrowRight size={19} color={colors.textOnAccent} />}
+                                />
+                            </Animated.View>
+                        )}
+                    </View>
+                </>
+            )}
+        </Screen>
     );
 }
 
@@ -150,64 +140,65 @@ function Handoff({
     onReady: () => void;
 }) {
     return (
-        <View className="flex-1 justify-center items-center">
-            <MotiView from={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="w-full items-center">
-                <Text className="text-gray-500 font-black text-[11px] uppercase tracking-[4px] mb-4">
-                    Pasale el celular a
-                </Text>
-                <Text
-                    className="text-5xl font-black text-gray-900 tracking-tighter text-center mb-3"
-                    numberOfLines={2}
-                    adjustsFontSizeToFit
-                >
-                    {name.toUpperCase()}
-                </Text>
-                <Text className="text-gray-500 font-bold text-xs mb-12">
-                    Jugador {index + 1} de {total}
-                </Text>
+        <Animated.View
+            entering={FadeIn.duration(motion.base)}
+            exiting={FadeOut.duration(motion.instant)}
+            style={styles.handoff}
+        >
+            <Animated.View entering={ZoomIn.springify().damping(16)} style={styles.handoffIcon}>
+                <EyeOff size={30} color={colors.accentBright} />
+            </Animated.View>
 
-                <View className="w-full px-2">
-                    <Button label={`SOY ${name.toUpperCase()}`} size="xl" onPress={onReady} className="h-20" />
-                </View>
+            <Text variant="label" tone="muted" center>
+                Pasale el celular a
+            </Text>
+            <Text variant="display" center numberOfLines={2} adjustsFontSizeToFit style={styles.handoffName}>
+                {name.toUpperCase()}
+            </Text>
+            <Text variant="small" tone="faint" center>
+                Jugador {index + 1} de {total}
+            </Text>
 
-                <Text className="text-gray-500 font-medium text-xs text-center mt-8 px-8 leading-5">
-                    Que nadie más mire la pantalla hasta que pases el celu.
-                </Text>
-            </MotiView>
-        </View>
+            <View style={styles.handoffAction}>
+                <Button label={`Soy ${name}`} onPress={onReady} />
+            </View>
+
+            <Text variant="small" tone="faint" center style={styles.handoffWarn}>
+                Que nadie más mire la pantalla hasta que pases el celu.
+            </Text>
+        </Animated.View>
     );
 }
 
-function HiddenCard({ onReveal }: { onReveal: () => void }) {
+/** La carta tapada. Se toca para revelar. */
+function Cover({ onReveal }: { onReveal: () => void }) {
     return (
-        <MotiView from={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="w-full">
-            <TouchableOpacity
-                activeOpacity={0.9}
+        <Animated.View entering={FadeIn.duration(motion.quick)} style={styles.cardWrap}>
+            <Pressable
                 onPress={onReveal}
                 accessibilityRole="button"
                 accessibilityLabel="Revelar mi rol"
-                className="w-full bg-white border border-gray-100 rounded-[48px] p-10 min-h-[350px] items-center justify-center"
-                style={{
-                    shadowColor: "#000",
-                    shadowOffset: { width: 0, height: 12 },
-                    shadowOpacity: 0.12,
-                    shadowRadius: 24,
-                    elevation: 10,
-                }}
+                style={({ pressed }) => [styles.cover, pressed && styles.coverPressed]}
             >
-                <View className="bg-primary/5 p-8 rounded-full mb-6">
-                    <Fingerprint size={80} color={COLORS.primary.DEFAULT} opacity={0.6} />
+                <LinearGradient
+                    colors={["#1C1C2A", "#101018"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                />
+                <View style={styles.coverIcon}>
+                    <Fingerprint size={64} color={colors.accentBright} />
                 </View>
-                <Text className="text-3xl font-black text-gray-900 text-center px-4 tracking-tighter">
+                <Text variant="title" center style={styles.coverTitle}>
                     TOCÁ PARA{"\n"}REVELAR
                 </Text>
-                <View className="mt-6 px-6 bg-gray-50 py-2.5 rounded-2xl">
-                    <Text className="text-gray-500 text-center font-bold text-[11px]">
-                        SÓLO VOS PODÉS VER ESTO
+                <View style={styles.coverBadge}>
+                    <Text variant="label" tone="faint">
+                        Sólo vos podés ver esto
                     </Text>
                 </View>
-            </TouchableOpacity>
-        </MotiView>
+            </Pressable>
+        </Animated.View>
     );
 }
 
@@ -215,54 +206,59 @@ function HiddenCard({ onReveal }: { onReveal: () => void }) {
  * La carta revelada.
  *
  * Las dos versiones son idénticas en color, forma, ícono y masa visual: mismo
- * gradiente, mismo panel blanco del mismo tamaño, mismo bloque de texto abajo.
+ * gradiente, mismo panel del mismo tamaño, mismo bloque de texto de alto fijo.
  *
- * No alcanza con igualar el color. Antes el civil tenía un panel blanco grande
+ * No alcanza con igualar el color. Antes el civil tenía un panel claro grande
  * con la palabra y el infiltrado un bloque oscuro con instrucciones: desde el
- * otro lado de la mesa no se lee, se ve *rectángulo claro = civil, rectángulo
- * oscuro = infiltrao*. Por lo mismo el ícono es el mismo para los dos, y el
- * rótulo de arriba no cambia de largo según el rol.
+ * otro lado de la mesa no se lee el texto, se lee la forma.
  */
 function RoleCard({ isImpostor, secretWord }: { isImpostor: boolean; secretWord: string | null }) {
     return (
-        <MotiView from={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="w-full">
-            <View className="w-full rounded-[48px] overflow-hidden min-h-[400px]">
-                <LinearGradient colors={GRADIENTS.primary} style={{ position: "absolute", inset: 0 }} />
-                <View className="p-10 items-center justify-center flex-1">
-                    <MotiView
-                        from={{ scale: 0 }}
-                        animate={{ scale: 1 }}
-                        transition={{ type: "spring", damping: 12 }}
-                        className="bg-white/20 p-6 rounded-full mb-5"
-                    >
-                        <Fingerprint size={60} color="white" />
-                    </MotiView>
+        <Animated.View entering={ZoomIn.springify().damping(17).mass(0.9)} style={styles.cardWrap}>
+            <View style={[styles.role, elevation.glow]}>
+                <LinearGradient
+                    colors={gradients.accentVivid}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                />
+                <LinearGradient
+                    colors={["rgba(255,255,255,0.18)", "rgba(255,255,255,0)"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 0.8, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                    pointerEvents="none"
+                />
 
-                    <Text className="text-white/70 font-black uppercase tracking-[5px] text-[11px] mb-3">
+                <View style={styles.roleBody}>
+                    <View style={styles.roleIcon}>
+                        <Fingerprint size={40} color={colors.textOnAccent} />
+                    </View>
+
+                    <Text variant="label" tone="onAccent" center style={styles.roleLabel}>
                         Tu palabra clave
                     </Text>
 
-                    <View className="bg-white w-full py-6 px-4 rounded-[32px] items-center justify-center border-b-8 border-gray-100 min-h-[92px]">
+                    <View style={styles.wordWell}>
                         <Text
-                            className="text-4xl font-black text-primary tracking-tighter text-center"
+                            variant="title"
+                            tone="accent"
+                            center
                             numberOfLines={1}
                             adjustsFontSizeToFit
+                            style={styles.word}
                         >
                             {isImpostor ? "NO TENÉS" : secretWord?.toUpperCase()}
                         </Text>
                     </View>
 
                     {/*
-                     * Alto fijo, no mínimo. Los dos textos tienen largo distinto
+                     * Alto fijo, no mínimo: los dos textos tienen largo distinto
                      * y en algunos anchos caían en distinta cantidad de líneas,
-                     * así que la tarjeta cambiaba de alto según el rol y su
-                     * borde se corría contra la barra de progreso de arriba.
+                     * así que la tarjeta cambiaba de alto según el rol.
                      */}
-                    <View className="bg-black/20 px-5 rounded-[24px] border border-white/20 w-full mt-5 h-[116px] justify-center">
-                        <Text
-                            className="text-white/90 font-bold text-center text-sm leading-6"
-                            maxFontSizeMultiplier={1.2}
-                        >
+                    <View style={styles.roleNote}>
+                        <Text variant="small" tone="onAccent" center>
                             {isImpostor
                                 ? "Sos el Infiltrao: no sabés la palabra. Escuchá, disimulá y tratá de deducirla. Si te votan, podés arriesgarla y robarles la partida."
                                 : "Decí una palabra relacionada, pero no tan obvia. Si votan al Infiltrao, él todavía puede arriesgar la palabra y robarles la partida."}
@@ -270,6 +266,91 @@ function RoleCard({ isImpostor, secretWord }: { isImpostor: boolean; secretWord:
                     </View>
                 </View>
             </View>
-        </MotiView>
+        </Animated.View>
     );
 }
+
+const styles = StyleSheet.create({
+    progress: { paddingTop: space.lg, paddingBottom: space.xl },
+    who: { alignItems: "center", gap: space.xs },
+    whoName: { marginTop: 2 },
+    stage: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: space.lg },
+    footer: { minHeight: 76, justifyContent: "flex-end", paddingBottom: space.xl },
+
+    handoff: { flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: space.xxl },
+    handoffIcon: {
+        width: 76,
+        height: 76,
+        borderRadius: radius.pill,
+        backgroundColor: colors.accentSoft,
+        alignItems: "center",
+        justifyContent: "center",
+        marginBottom: space.xl,
+    },
+    handoffName: { marginTop: space.sm, marginBottom: space.xs },
+    handoffAction: { alignSelf: "stretch", marginTop: space.xxl },
+    handoffWarn: { marginTop: space.lg, paddingHorizontal: space.xl },
+
+    cardWrap: { width: "100%" },
+    cover: {
+        borderRadius: radius.xxl,
+        overflow: "hidden",
+        borderWidth: StyleSheet.hairlineWidth * 2,
+        borderColor: colors.hairlineStrong,
+        alignItems: "center",
+        justifyContent: "center",
+        paddingVertical: space.xxxl,
+        paddingHorizontal: space.xl,
+        minHeight: 340,
+    },
+    coverPressed: { opacity: 0.85 },
+    coverIcon: {
+        width: 116,
+        height: 116,
+        borderRadius: radius.pill,
+        backgroundColor: colors.accentSoft,
+        alignItems: "center",
+        justifyContent: "center",
+        marginBottom: space.xl,
+    },
+    coverTitle: { lineHeight: 34 },
+    coverBadge: {
+        marginTop: space.xl,
+        paddingHorizontal: space.lg,
+        paddingVertical: space.sm,
+        borderRadius: radius.pill,
+        backgroundColor: colors.surfaceStrong,
+    },
+
+    role: { borderRadius: radius.xxl, overflow: "hidden", minHeight: 380 },
+    roleBody: { padding: space.xl, alignItems: "center", justifyContent: "center", flex: 1 },
+    roleIcon: {
+        width: 72,
+        height: 72,
+        borderRadius: radius.pill,
+        backgroundColor: "rgba(0,0,0,0.16)",
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    roleLabel: { marginTop: space.lg, marginBottom: space.md },
+    wordWell: {
+        alignSelf: "stretch",
+        backgroundColor: "#0C0C12",
+        borderRadius: radius.lg,
+        paddingVertical: space.xl,
+        paddingHorizontal: space.lg,
+        alignItems: "center",
+        justifyContent: "center",
+        minHeight: 88,
+    },
+    word: { fontSize: 32 },
+    roleNote: {
+        alignSelf: "stretch",
+        marginTop: space.lg,
+        height: 116,
+        justifyContent: "center",
+        paddingHorizontal: space.md,
+        borderRadius: radius.md,
+        backgroundColor: "rgba(0,0,0,0.16)",
+    },
+});

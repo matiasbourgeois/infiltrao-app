@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef } from "react";
-import { View, Text } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { StatusBar } from "expo-status-bar";
-import { LinearGradient } from "expo-linear-gradient";
 import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
+import Megaphone from "lucide-react-native/icons/megaphone";
 import { useGameStore } from "../../store/useGameStore";
 import { useAbandonGame, useGameGuard } from "../../hooks/useGameGuard";
-import { Button } from "../../components/Button";
+import { Screen } from "../../ui/Screen";
+import { Text } from "../../ui/Text";
+import { Button } from "../../ui/Button";
+import { colors, motion, radius, space } from "../../theme/tokens";
 
 /** Cuánto esperamos si nadie toca. Antes eran 2s y no alcanzaba ni a leerse. */
-const AUTO_ADVANCE_MS = 6000;
+const AUTO_ADVANCE_MS = 9000;
 
 export default function StartingScreen() {
     const ready = useGameGuard(["reveal", "starting"]);
@@ -43,42 +44,69 @@ export default function StartingScreen() {
     const starter = players.find((p) => p.id === startingPlayerId);
 
     return (
-        <LinearGradient colors={["#1A1A2E", "#16213E", "#1A1A2E"]} style={{ flex: 1 }}>
-            {/* El StatusBar global es oscuro; sobre este fondo quedaría invisible. */}
-            <StatusBar style="light" />
-            <SafeAreaView className="flex-1 justify-center items-center px-8">
-                <Animated.View entering={FadeIn.duration(400)} className="items-center w-full">
-                    {roundNumber > 1 && (
-                        <Text className="text-white/40 font-black text-[11px] uppercase tracking-[4px] mb-3">
+        <Screen>
+            <View style={styles.body}>
+                <Animated.View entering={ZoomIn.springify().damping(16)} style={styles.icon}>
+                    <Megaphone size={30} color={colors.accentBright} />
+                </Animated.View>
+
+                {roundNumber > 1 && (
+                    <Animated.View entering={FadeIn.duration(motion.base)} style={styles.roundPill}>
+                        <Text variant="label" tone="muted">
                             Ronda {roundNumber}
                         </Text>
-                    )}
-                    <Text className="text-white/60 text-base font-bold mb-5 tracking-[3px] text-center uppercase">
+                    </Animated.View>
+                )}
+
+                <Animated.View entering={FadeIn.delay(80).duration(motion.base)} style={styles.headline}>
+                    <Text variant="label" tone="muted" center>
                         El debate arranca con
                     </Text>
-
-                    <Animated.View entering={ZoomIn.delay(200).springify()} className="w-full">
-                        <View className="bg-white/10 px-8 py-8 rounded-3xl border border-white/20 mb-8">
-                            <Text
-                                className="text-5xl font-black text-cyan-300 text-center tracking-tighter"
-                                numberOfLines={2}
-                                adjustsFontSizeToFit
-                            >
-                                {starter?.name ?? "Jugador 1"}
-                            </Text>
-                        </View>
-                    </Animated.View>
-
-                    <Text className="text-white/40 text-center mb-10 px-6 leading-6">
-                        Decí una palabra relacionada con la clave. Después sigue el de tu
-                        izquierda.
+                    <Text
+                        variant="display"
+                        tone="accent"
+                        center
+                        numberOfLines={2}
+                        adjustsFontSizeToFit
+                        style={styles.name}
+                    >
+                        {starter?.name ?? "Jugador 1"}
                     </Text>
-
-                    <View className="w-full">
-                        <Button label="EMPEZAR" size="xl" onPress={advance} className="h-20" />
-                    </View>
                 </Animated.View>
-            </SafeAreaView>
-        </LinearGradient>
+
+                <Animated.View entering={FadeIn.delay(180).duration(motion.base)}>
+                    <Text variant="body" tone="muted" center style={styles.hint}>
+                        Decí una palabra relacionada con la clave. Después sigue el de tu izquierda.
+                    </Text>
+                </Animated.View>
+            </View>
+
+            <View style={styles.footer}>
+                <Button label="Empezar" onPress={advance} />
+            </View>
+        </Screen>
     );
 }
+
+const styles = StyleSheet.create({
+    body: { flex: 1, alignItems: "center", justifyContent: "center" },
+    icon: {
+        width: 76,
+        height: 76,
+        borderRadius: radius.pill,
+        backgroundColor: colors.accentSoft,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    roundPill: {
+        marginTop: space.xl,
+        paddingHorizontal: space.lg,
+        paddingVertical: space.xs,
+        borderRadius: radius.pill,
+        backgroundColor: colors.surfaceStrong,
+    },
+    headline: { marginTop: space.xl, alignItems: "center", alignSelf: "stretch" },
+    name: { marginTop: space.sm },
+    hint: { marginTop: space.xl, paddingHorizontal: space.lg },
+    footer: { paddingBottom: space.xl },
+});

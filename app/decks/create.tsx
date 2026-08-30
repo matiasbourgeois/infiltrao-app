@@ -1,32 +1,23 @@
 import { useMemo, useState } from "react";
-import {
-    View,
-    Text,
-    TouchableOpacity,
-    ScrollView,
-    TextInput,
-    Image,
-    Alert,
-    Platform,
-    KeyboardAvoidingView,
-    Switch,
-} from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { useDeckStore } from "../../store/useDeckStore";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import ImageIcon from "lucide-react-native/icons/image";
-import Plus from "lucide-react-native/icons/plus";
-import Save from "lucide-react-native/icons/save";
-import Sparkles from "lucide-react-native/icons/sparkles";
-import Trash2 from "lucide-react-native/icons/trash-2";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import { Directory, File, Paths } from "expo-file-system";
-import { COLORS } from "../../constants/theme";
-import { Button } from "../../components/Button";
-import { Badge } from "../../components/Badge";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import ImageIcon from "lucide-react-native/icons/image";
+import Plus from "lucide-react-native/icons/plus";
+import Trash2 from "lucide-react-native/icons/trash-2";
+import Sparkles from "lucide-react-native/icons/sparkles";
+import { useDeckStore } from "../../store/useDeckStore";
+import { Screen, Header } from "../../ui/Screen";
+import { Text } from "../../ui/Text";
+import { Button } from "../../ui/Button";
+import { Surface } from "../../ui/Surface";
+import { Field, Toggle } from "../../ui/Field";
+import { useDialog } from "../../ui/Dialog";
+import { colors, motion, radius, space } from "../../theme/tokens";
 import { useHaptics } from "../../hooks/useHaptics";
-import { LinearGradient } from "expo-linear-gradient";
 import { Word } from "../../types/game";
 
 const MIN_WORDS = 5;
@@ -36,22 +27,19 @@ const MAX_WORD_LENGTH = 18;
  * Copia la imagen elegida al almacenamiento permanente.
  *
  * El selector devuelve una URI del directorio de caché, y esa ruta se guardaba
- * tal cual en AsyncStorage para siempre. El sistema vacía la caché cuando
- * quiere, así que tarde o temprano el mazo quedaba con un ícono roto y sin
- * manera de arreglarlo.
+ * tal cual en el almacenamiento para siempre. El sistema vacía la caché cuando
+ * quiere, así que tarde o temprano el mazo quedaba con un ícono roto.
  */
 function persistIcon(cacheUri: string): string {
     try {
         const dir = new Directory(Paths.document, "deck-icons");
         if (!dir.exists) dir.create({ intermediates: true });
-
         const extension = cacheUri.split(".").pop()?.split("?")[0] || "jpg";
         const target = new File(dir, `${Date.now()}.${extension}`);
         new File(cacheUri).copy(target);
         return target.uri;
     } catch {
-        // Si la copia falla preferimos el ícono en caché a perder la elección:
-        // se degrada, pero el usuario no pierde lo que hizo.
+        // Si la copia falla preferimos el ícono en caché a perder la elección.
         return cacheUri;
     }
 }
@@ -62,6 +50,7 @@ export default function CreateDeck() {
     const addDeck = useDeckStore((s) => s.addDeck);
     const updateDeck = useDeckStore((s) => s.updateDeck);
     const haptics = useHaptics();
+    const dialog = useDialog();
     const insets = useSafeAreaInsets();
 
     const editing = useMemo(() => customDecks.find((d) => d.id === id), [customDecks, id]);
@@ -71,13 +60,13 @@ export default function CreateDeck() {
     // A nivel mazo y no palabra por palabra: es una sola decisión y quien arma
     // un mazo de chistes internos sabe de entrada si va o no con chicos.
     const [familyFriendly, setFamilyFriendly] = useState(
-        editing ? editing.words.every((word) => word.family) : true
+        editing ? editing.words.every((w) => w.family) : true
     );
-    // Cada palabra lleva una clave estable: con `key={index}`, borrar una del
-    // medio hacía que el foco y el texto en composición migraran de fila.
+    // Cada palabra lleva una clave estable: con la posición como clave, borrar
+    // una del medio hacía que el foco migrara de fila.
     const [rows, setRows] = useState<{ key: string; text: string }[]>(() =>
         editing
-            ? editing.words.map((word, i) => ({ key: `w${i}`, text: word.text }))
+            ? editing.words.map((w, i) => ({ key: `w${i}`, text: w.text }))
             : Array.from({ length: MIN_WORDS }, (_, i) => ({ key: `w${i}`, text: "" }))
     );
 
@@ -90,31 +79,27 @@ export default function CreateDeck() {
     const pickImage = async () => {
         haptics.light();
         const result = await ImagePicker.launchImageLibraryAsync({
-            // `MediaTypeOptions` está deprecado en esta versión.
             mediaTypes: ["images"],
             allowsEditing: true,
             aspect: [1, 1],
             quality: 0.5,
         });
-        if (!result.canceled && result.assets[0]) {
-            setIcon(persistIcon(result.assets[0].uri));
-        }
+        if (!result.canceled && result.assets[0]) setIcon(persistIcon(result.assets[0].uri));
     };
 
-    const handleSave = () => {
+    const save = () => {
         if (!canSave) {
             haptics.error();
             return;
         }
 
-        const words: Word[] = [...unique].map((text) => {
-            const original = filled.find((t) => t.toLowerCase() === text) ?? text;
-            return { text: original, family: familyFriendly };
-        });
+        const words: Word[] = [...unique].map((lower) => ({
+            text: filled.find((t) => t.toLowerCase() === lower) ?? lower,
+            family: familyFriendly,
+        }));
 
-        if (editing) {
-            updateDeck({ ...editing, name: name.trim(), icon, words });
-        } else {
+        if (editing) updateDeck({ ...editing, name: name.trim(), icon, words });
+        else
             addDeck({
                 id: `custom-${Date.now()}`,
                 name: name.trim(),
@@ -123,231 +108,262 @@ export default function CreateDeck() {
                 words,
                 isCustom: true,
             });
-        }
 
         haptics.success();
         if (router.canGoBack()) router.back();
         else router.replace("/decks");
     };
 
-    const confirmDiscard = () => {
+    const leave = () => (router.canGoBack() ? router.back() : router.replace("/decks"));
+
+    const discard = () => {
         const dirty = name.trim() !== (editing?.name ?? "") || filled.length > 0;
         if (!dirty) {
-            router.back();
+            leave();
             return;
         }
-        Alert.alert("Descartar cambios", "Vas a perder lo que escribiste.", [
-            { text: "Seguir editando", style: "cancel" },
-            {
-                text: "Descartar",
-                style: "destructive",
-                onPress: () => (router.canGoBack() ? router.back() : router.replace("/decks")),
-            },
-        ]);
+        dialog.confirm({
+            title: "¿Descartar cambios?",
+            message: "Vas a perder lo que escribiste.",
+            confirmLabel: "Descartar",
+            cancelLabel: "Seguir editando",
+            onConfirm: leave,
+        });
     };
 
     const isImage = icon.startsWith("file://") || icon.startsWith("http");
 
     return (
-        <View className="flex-1 bg-white">
-            <LinearGradient colors={["#FDFCFE", "#FFFFFF"]} style={{ position: "absolute", inset: 0 }} />
-
+        <Screen>
             <KeyboardAvoidingView
                 behavior={Platform.OS === "ios" ? "padding" : undefined}
                 keyboardVerticalOffset={insets.top}
-                className="flex-1"
+                style={styles.flex}
             >
-                <SafeAreaView className="flex-1">
-                    <View className="flex-1 px-8 pt-6">
-                        <View className="flex-row items-center mb-8">
-                            <TouchableOpacity
-                                onPress={confirmDiscard}
-                                accessibilityRole="button"
-                                accessibilityLabel="Volver"
-                                hitSlop={10}
-                                style={{ width: 48, height: 48 }}
-                                className="bg-white rounded-2xl items-center justify-center border border-gray-100"
-                            >
-                                <ChevronLeft size={24} color={COLORS.gray[900]} />
-                            </TouchableOpacity>
-                            <View className="ml-5">
-                                <Text className="text-4xl font-black text-gray-900 tracking-tighter">
-                                    {editing ? "Editar" : "Mazo nuevo"}
-                                </Text>
-                                <Text className="text-primary font-bold text-[11px] uppercase tracking-[4px]">
-                                    {editing ? "Tu mazo" : "Diseñá tu mazo"}
-                                </Text>
-                            </View>
-                        </View>
+                <Header
+                    title={editing ? "Editar" : "Mazo nuevo"}
+                    eyebrow={editing ? "Tu mazo" : "Diseñá tu mazo"}
+                    onBack={discard}
+                />
 
-                        <ScrollView
-                            showsVerticalScrollIndicator={false}
-                            className="flex-1"
-                            contentContainerStyle={{ paddingBottom: 32 }}
-                            keyboardShouldPersistTaps="handled"
-                        >
-                            <View className="bg-gray-50 p-7 rounded-[40px] border border-gray-100 mb-7">
-                                <View className="flex-row items-center mb-7">
-                                    <TouchableOpacity
-                                        onPress={pickImage}
-                                        accessibilityRole="button"
-                                        accessibilityLabel="Elegir una imagen para el mazo"
-                                        className="w-24 h-24 bg-white rounded-3xl items-center justify-center border border-gray-100 mr-5 overflow-hidden"
-                                    >
-                                        {isImage ? (
-                                            <Image
-                                                source={{ uri: icon }}
-                                                className="w-full h-full"
-                                                resizeMode="cover"
-                                            />
-                                        ) : (
-                                            <Text className="text-4xl">{icon}</Text>
-                                        )}
-                                        <View className="absolute bottom-1 right-1 bg-primary rounded-full p-1.5 border-2 border-white">
-                                            <ImageIcon size={12} color="white" />
-                                        </View>
-                                    </TouchableOpacity>
-                                    <View className="flex-1">
-                                        <Text className="text-gray-500 font-black text-[10px] uppercase tracking-widest mb-2">
-                                            Nombre del mazo
-                                        </Text>
-                                        <TextInput
-                                            className="text-2xl font-black text-gray-900 border-b-2 border-primary/20 pb-2"
-                                            placeholder="Ej: Cosas del grupo"
-                                            placeholderTextColor="#94A3B8"
-                                            value={name}
-                                            onChangeText={setName}
-                                            maxLength={24}
-                                            accessibilityLabel="Nombre del mazo"
-                                        />
+                <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={styles.scroll}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    <Animated.View entering={FadeInDown.duration(motion.base)}>
+                        <Surface>
+                            <View style={styles.identity}>
+                                <Pressable
+                                    onPress={pickImage}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Elegir una imagen para el mazo"
+                                    style={({ pressed }) => [styles.iconWell, pressed && styles.iconWellPressed]}
+                                >
+                                    {isImage ? (
+                                        <Image source={{ uri: icon }} style={styles.iconImage} resizeMode="cover" />
+                                    ) : (
+                                        <Text style={styles.emoji}>{icon}</Text>
+                                    )}
+                                    <View style={styles.iconBadge}>
+                                        <ImageIcon size={12} color={colors.textOnAccent} />
                                     </View>
-                                </View>
+                                </Pressable>
 
-                                <View className="bg-white p-5 rounded-[28px] border border-gray-100">
-                                    <View className="flex-row items-center mb-2">
-                                        <Sparkles size={14} color={COLORS.primary.DEFAULT} />
-                                        <Text className="text-gray-900 font-black text-xs uppercase tracking-widest ml-2">
-                                            Consejo
-                                        </Text>
-                                    </View>
-                                    <Text className="text-gray-500 font-medium text-xs leading-5">
-                                        Usá palabras concretas y que no se parezcan entre sí. Si dos palabras del
-                                        mazo se explican con la misma pista, el Infiltrao zafa sin saber nada.
+                                <View style={styles.nameBlock}>
+                                    <Text variant="label" tone="faint">
+                                        Nombre del mazo
                                     </Text>
+                                    <Field
+                                        value={name}
+                                        onChangeText={setName}
+                                        placeholder="Ej: Cosas del grupo"
+                                        maxLength={24}
+                                        accessibilityLabel="Nombre del mazo"
+                                        containerStyle={styles.nameField}
+                                    />
                                 </View>
                             </View>
 
-                            <View className="bg-gray-50 rounded-[28px] border border-gray-100 px-6 py-5 mb-7 flex-row items-center justify-between">
-                                <View className="flex-1 mr-4">
-                                    <Text className="text-gray-900 font-black text-base">Apto para chicos</Text>
-                                    <Text className="text-gray-500 font-medium text-xs leading-5 mt-0.5">
+                            <View style={styles.tip}>
+                                <Sparkles size={14} color={colors.accentBright} />
+                                <Text variant="small" tone="muted" style={styles.tipText}>
+                                    Usá palabras concretas y que no se parezcan entre sí. Si dos palabras del mazo se
+                                    explican con la misma pista, el Infiltrao zafa sin saber nada.
+                                </Text>
+                            </View>
+                        </Surface>
+                    </Animated.View>
+
+                    <Animated.View entering={FadeInDown.delay(60).duration(motion.base)} style={styles.familyBlock}>
+                        <Surface>
+                            <View style={styles.familyRow}>
+                                <View style={styles.familyText}>
+                                    <Text variant="bodyStrong">Apto para chicos</Text>
+                                    <Text variant="small" tone="muted" style={styles.familyHint}>
                                         Si lo apagás, sus palabras no salen con el Modo Familiar activado.
                                     </Text>
                                 </View>
-                                <Switch
-                                    trackColor={{ false: "#E2E8F0", true: COLORS.primary.DEFAULT }}
-                                    thumbColor="#FFFFFF"
+                                <Toggle
                                     value={familyFriendly}
-                                    onValueChange={setFamilyFriendly}
-                                    accessibilityLabel="Apto para chicos"
+                                    onChange={() => setFamilyFriendly((v) => !v)}
+                                    label="Apto para chicos"
                                 />
                             </View>
+                        </Surface>
+                    </Animated.View>
 
-                            <View className="mb-5 px-1 flex-row justify-between items-center">
-                                <Text className="text-gray-500 font-black text-xs uppercase tracking-[4px]">
-                                    Palabras
-                                </Text>
-                                <Badge label={`${unique.size} listas`} variant="primary" size="sm" />
-                            </View>
-
-                            {rows.map((row, index) => {
-                                const trimmed = row.text.trim().toLowerCase();
-                                const isDupe =
-                                    trimmed !== "" &&
-                                    rows.some((o, i) => i < index && o.text.trim().toLowerCase() === trimmed);
-                                return (
-                                    <View
-                                        key={row.key}
-                                        className={`flex-row items-center mb-3 bg-white border rounded-[26px] p-2 pr-3 ${
-                                            isDupe ? "border-red-300" : "border-gray-100"
-                                        }`}
-                                    >
-                                        <View className="w-11 h-11 bg-gray-50 rounded-2xl items-center justify-center mr-3">
-                                            <Text className="text-gray-500 font-black">{index + 1}</Text>
-                                        </View>
-                                        <TextInput
-                                            className="flex-1 text-lg font-bold text-gray-900 py-2"
-                                            placeholder="Escribí una palabra…"
-                                            placeholderTextColor="#94A3B8"
-                                            value={row.text}
-                                            onChangeText={(text) =>
-                                                setRows((prev) =>
-                                                    prev.map((r) => (r.key === row.key ? { ...r, text } : r))
-                                                )
-                                            }
-                                            maxLength={MAX_WORD_LENGTH}
-                                            accessibilityLabel={`Palabra ${index + 1}`}
-                                        />
-                                        {rows.length > MIN_WORDS && (
-                                            <TouchableOpacity
-                                                onPress={() => {
-                                                    haptics.medium();
-                                                    setRows((prev) => prev.filter((r) => r.key !== row.key));
-                                                }}
-                                                accessibilityRole="button"
-                                                accessibilityLabel={`Borrar palabra ${index + 1}`}
-                                                hitSlop={10}
-                                                style={{ width: 40, height: 40 }}
-                                                className="bg-red-50 rounded-xl items-center justify-center"
-                                            >
-                                                <Trash2 size={16} color="#EF4444" />
-                                            </TouchableOpacity>
-                                        )}
-                                    </View>
-                                );
-                            })}
-
-                            {hasDupes && (
-                                <Text className="text-red-500 font-bold text-xs leading-5 mb-3 px-2">
-                                    Hay palabras repetidas. Sacá las de más.
-                                </Text>
-                            )}
-
-                            <TouchableOpacity
-                                onPress={() => {
-                                    haptics.light();
-                                    setRows((prev) => [...prev, { key: `w${Date.now()}-${prev.length}`, text: "" }]);
-                                }}
-                                accessibilityRole="button"
-                                accessibilityLabel="Agregar palabra"
-                                className="flex-row items-center justify-center py-5 mt-2 border-2 border-dashed border-gray-200 rounded-[28px] bg-gray-50/50"
-                            >
-                                <Plus size={18} color={COLORS.gray[400]} />
-                                <Text className="text-gray-500 font-black uppercase tracking-widest text-xs ml-2">
-                                    Agregar palabra
-                                </Text>
-                            </TouchableOpacity>
-                        </ScrollView>
-
-                        <View className="pb-10 pt-4">
-                            <Button
-                                label={
-                                    missing > 0
-                                        ? `AGREGÁ ${missing} ${missing === 1 ? "PALABRA" : "PALABRAS"} MÁS`
-                                        : editing
-                                          ? "GUARDAR CAMBIOS"
-                                          : "GUARDAR MAZO"
-                                }
-                                size="xl"
-                                onPress={handleSave}
-                                disabled={!canSave}
-                                icon={canSave ? <Save size={22} color="white" /> : undefined}
-                                className="h-20"
-                            />
+                    <View style={styles.wordsHead}>
+                        <Text variant="label" tone="faint">
+                            Palabras
+                        </Text>
+                        <View style={styles.counter}>
+                            <Text variant="label" tone={unique.size >= MIN_WORDS ? "accent" : "faint"}>
+                                {unique.size} listas
+                            </Text>
                         </View>
                     </View>
-                </SafeAreaView>
+
+                    {rows.map((row, i) => {
+                        const trimmed = row.text.trim().toLowerCase();
+                        const isDupe =
+                            trimmed !== "" && rows.some((o, j) => j < i && o.text.trim().toLowerCase() === trimmed);
+                        return (
+                            <Field
+                                key={row.key}
+                                badge={String(i + 1)}
+                                value={row.text}
+                                onChangeText={(text) =>
+                                    setRows((prev) => prev.map((r) => (r.key === row.key ? { ...r, text } : r)))
+                                }
+                                placeholder="Escribí una palabra…"
+                                maxLength={MAX_WORD_LENGTH}
+                                invalid={isDupe}
+                                accessibilityLabel={`Palabra ${i + 1}`}
+                                containerStyle={styles.wordField}
+                                trailing={
+                                    rows.length > MIN_WORDS ? (
+                                        <Pressable
+                                            onPress={() => {
+                                                haptics.medium();
+                                                setRows((prev) => prev.filter((r) => r.key !== row.key));
+                                            }}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`Borrar palabra ${i + 1}`}
+                                            hitSlop={10}
+                                            style={styles.removeWord}
+                                        >
+                                            <Trash2 size={15} color={colors.danger} />
+                                        </Pressable>
+                                    ) : undefined
+                                }
+                            />
+                        );
+                    })}
+
+                    {hasDupes && (
+                        <Text variant="small" tone="danger" style={styles.dupes}>
+                            Hay palabras repetidas. Sacá las de más.
+                        </Text>
+                    )}
+
+                    <Button
+                        label="Agregar palabra"
+                        variant="glass"
+                        size="md"
+                        icon={<Plus size={16} color={colors.text} />}
+                        onPress={() => {
+                            haptics.light();
+                            setRows((prev) => [...prev, { key: `w${Date.now()}-${prev.length}`, text: "" }]);
+                        }}
+                        style={styles.addWord}
+                    />
+                </ScrollView>
+
+                <View style={styles.footer}>
+                    <Button
+                        label={
+                            missing > 0
+                                ? `Agregá ${missing} ${missing === 1 ? "palabra" : "palabras"} más`
+                                : editing
+                                  ? "Guardar cambios"
+                                  : "Guardar mazo"
+                        }
+                        onPress={save}
+                        disabled={!canSave}
+                    />
+                </View>
             </KeyboardAvoidingView>
-        </View>
+        </Screen>
     );
 }
+
+const styles = StyleSheet.create({
+    flex: { flex: 1 },
+    scroll: { paddingBottom: space.xxl },
+
+    identity: { flexDirection: "row", gap: space.lg },
+    iconWell: {
+        width: 84,
+        height: 84,
+        borderRadius: radius.lg,
+        backgroundColor: colors.surfaceStrong,
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "visible",
+    },
+    iconWellPressed: { opacity: 0.7 },
+    iconImage: { width: 84, height: 84, borderRadius: radius.lg },
+    emoji: { fontSize: 38, lineHeight: 48 },
+    iconBadge: {
+        position: "absolute",
+        bottom: -4,
+        right: -4,
+        width: 26,
+        height: 26,
+        borderRadius: radius.pill,
+        backgroundColor: colors.accentBright,
+        alignItems: "center",
+        justifyContent: "center",
+        borderWidth: 2,
+        borderColor: colors.bgRaised,
+    },
+    nameBlock: { flex: 1, gap: space.sm },
+    nameField: { backgroundColor: "transparent" },
+
+    tip: { flexDirection: "row", gap: space.sm, marginTop: space.xl },
+    tipText: { flex: 1 },
+
+    familyBlock: { marginTop: space.lg },
+    familyRow: { flexDirection: "row", alignItems: "center", gap: space.lg },
+    familyText: { flex: 1 },
+    familyHint: { marginTop: 2 },
+
+    wordsHead: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        marginTop: space.xxl,
+        marginBottom: space.md,
+        paddingHorizontal: space.xs,
+    },
+    counter: {
+        paddingHorizontal: space.md,
+        paddingVertical: space.xs,
+        borderRadius: radius.pill,
+        backgroundColor: colors.surfaceStrong,
+    },
+    wordField: { marginBottom: space.sm },
+    removeWord: {
+        width: 34,
+        height: 34,
+        borderRadius: radius.sm,
+        backgroundColor: colors.dangerSoft,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    dupes: { marginBottom: space.sm, marginLeft: space.xs },
+    addWord: { marginTop: space.sm },
+
+    footer: { paddingTop: space.md, paddingBottom: space.xl },
+});

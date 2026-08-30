@@ -5,6 +5,7 @@ import { useGameStore } from "../store/useGameStore";
 import { useDeckStore } from "../store/useDeckStore";
 import { INITIAL_DECKS } from "../data/decks";
 import { GamePhase } from "../types/game";
+import { DialogProvider } from "../ui/Dialog";
 import Home from "./index";
 import Rules from "./rules";
 import Settings from "./settings";
@@ -56,6 +57,7 @@ jest.mock("expo-router", () => {
 const { router: mockRouter } = jest.requireMock("expo-router");
 
 jest.mock("expo-constants", () => ({ expoConfig: { version: "1.0.0" } }));
+jest.mock("expo-keep-awake", () => ({ useKeepAwake: jest.fn() }));
 
 const testDeck = INITIAL_DECKS[1];
 
@@ -76,6 +78,10 @@ const METRICS = {
     insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
+/**
+ * El árbol mínimo que necesita cualquier pantalla: área segura y el proveedor
+ * de diálogos, que es lo que reemplazó a las alertas del sistema.
+ */
 function render(Component: React.ComponentType) {
     let tree: renderer.ReactTestRenderer | undefined;
     act(() => {
@@ -83,11 +89,31 @@ function render(Component: React.ComponentType) {
             React.createElement(
                 SafeAreaProvider,
                 { initialMetrics: METRICS },
-                React.createElement(Component)
+                React.createElement(DialogProvider, null, React.createElement(Component))
             )
         );
     });
     return tree!;
+}
+
+/**
+ * Verifica que la pantalla haya puesto algo adentro del armazón del test.
+ *
+ * `toJSON()` no sirve para esto: devuelve el provider, que existe siempre. Con
+ * esa aserción, una pantalla que renderiza `null` —porque su guarda de fase
+ * rebota, por ejemplo— pasaba el test igual.
+ */
+function expectRendered(tree: renderer.ReactTestRenderer) {
+    const root = tree.toJSON() as renderer.ReactTestRendererJSON;
+    expect(root).toBeTruthy();
+    expect(root.children).not.toBeNull();
+    act(() => tree.unmount());
+}
+
+/** La pantalla no dibujó nada: sólo queda el armazón del test. */
+function expectBlank(tree: renderer.ReactTestRenderer) {
+    const root = tree.toJSON() as renderer.ReactTestRendererJSON;
+    expect(root.children).toBeNull();
 }
 
 beforeEach(() => {
@@ -132,20 +158,6 @@ describe("pantallas fuera de partida", () => {
     });
 });
 
-/**
- * Verifica que la pantalla haya puesto algo adentro del provider.
- *
- * `toJSON()` no sirve para esto: devuelve el `SafeAreaProvider` del propio
- * test, que existe siempre. Con esa aserción, una pantalla que renderiza
- * `null` —porque su guarda de fase rebota, por ejemplo— pasaba el test igual.
- */
-function expectRendered(tree: renderer.ReactTestRenderer) {
-    const root = tree.toJSON() as renderer.ReactTestRendererJSON;
-    expect(root).toBeTruthy();
-    expect(root.children).not.toBeNull();
-    act(() => tree.unmount());
-}
-
 describe("pantallas de partida", () => {
     it.each([
         ["Revelación de roles", RoleReveal, "reveal"],
@@ -181,15 +193,10 @@ describe("la guarda de fase", () => {
         // Es el caso del deep link: `infiltrao://game/round` sin partida.
         // Antes quedaba una pantalla en blanco sin salida.
         const tree = render(Component as React.ComponentType);
-
-        // El árbol es el provider del test; lo que importa es que la pantalla
-        // no haya puesto nada adentro.
-        const root = tree.toJSON() as renderer.ReactTestRendererJSON;
-        expect(root.children).toBeNull();
+        expectBlank(tree);
 
         // Con stack por detrás hay que desarmarlo entero: un `replace` desde una
-        // ruta de juego reemplaza sólo la de arriba y deja [index, index], así
-        // que el botón de atrás llevaría de la home a la home.
+        // ruta de juego reemplaza sólo la de arriba y deja dos veces la home.
         expect(mockRouter.dismissAll).toHaveBeenCalled();
         expect(mockRouter.replace).not.toHaveBeenCalled();
         act(() => tree.unmount());
@@ -201,6 +208,5 @@ describe("la guarda de fase", () => {
         expect(mockRouter.replace).toHaveBeenCalledWith("/");
         expect(mockRouter.dismissAll).not.toHaveBeenCalled();
         act(() => tree.unmount());
-        mockRouter.canGoBack.mockReturnValue(true);
     });
 });

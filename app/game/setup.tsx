@@ -1,37 +1,26 @@
 import { useEffect, useState } from "react";
-import {
-    Alert,
-    View,
-    Text,
-    TouchableOpacity,
-    ScrollView,
-    TextInput,
-    KeyboardAvoidingView,
-    Platform,
-    Image,
-} from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { useGameStore } from "../../store/useGameStore";
-import { useSettingsStore } from "../../store/useSettingsStore";
-import { Button } from "../../components/Button";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, Image } from "react-native";
 import { router } from "expo-router";
-import AlertTriangle from "lucide-react-native/icons/triangle-alert";
-import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import Clock from "lucide-react-native/icons/clock";
-import PenLine from "lucide-react-native/icons/pen-line";
-import Sparkles from "lucide-react-native/icons/sparkles";
 import UserX from "lucide-react-native/icons/user-x";
 import Users from "lucide-react-native/icons/users";
-import { COLORS, GRADIENTS } from "../../constants/theme";
+import PenLine from "lucide-react-native/icons/pen-line";
+import { useGameStore } from "../../store/useGameStore";
+import { useSettingsStore } from "../../store/useSettingsStore";
+import { Screen, Header } from "../../ui/Screen";
+import { Text } from "../../ui/Text";
+import { Button } from "../../ui/Button";
+import { Choice } from "../../ui/Choice";
+import { Surface } from "../../ui/Surface";
+import { Field } from "../../ui/Field";
+import { useDialog } from "../../ui/Dialog";
+import { colors, gradients, motion, radius, space } from "../../theme/tokens";
 import { useHaptics } from "../../hooks/useHaptics";
-import { LinearGradient } from "expo-linear-gradient";
-import {
-    DURATION_OPTIONS,
-    duplicateNames,
-    maxImpostorsFor,
-    MAX_PLAYERS,
-    MIN_PLAYERS,
-} from "../../game/engine";
+import { DURATION_OPTIONS, duplicateNames, maxImpostorsFor, MAX_PLAYERS, MIN_PLAYERS } from "../../game/engine";
 
 const PLAYER_OPTIONS = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
 
@@ -49,6 +38,7 @@ export default function GameSetup() {
 
     const familyMode = useSettingsStore((s) => s.familyMode);
     const haptics = useHaptics();
+    const dialog = useDialog();
     const insets = useSafeAreaInsets();
 
     // Se siembra desde el store: `resetGame` conserva los nombres a propósito,
@@ -71,7 +61,7 @@ export default function GameSetup() {
     const dupes = duplicateNames(localNames);
     const canStart = currentDeck !== null && dupes.length === 0;
 
-    const handleStart = () => {
+    const start = () => {
         if (!canStart) {
             haptics.error();
             return;
@@ -80,16 +70,17 @@ export default function GameSetup() {
 
         if (!startGame()) {
             // Único caso posible hoy: el Modo Familiar dejó el mazo sin
-            // palabras. Antes esto era un `haptics.error()` y nada más — el
-            // botón simplemente no hacía nada y no había forma de saber por qué.
+            // palabras. Antes esto era un haptics.error() y nada más — el botón
+            // simplemente no hacía nada y no había forma de saber por qué.
             haptics.error();
-            Alert.alert(
-                "No hay palabras para jugar",
-                familyMode
+            dialog.show({
+                title: "No hay palabras para jugar",
+                tone: "warn",
+                message: familyMode
                     ? `"${currentDeck?.name}" no tiene palabras aptas para el Modo Familiar. Probá con otro mazo o apagá el modo en Ajustes.`
                     : `"${currentDeck?.name}" se quedó sin palabras. Probá con otro mazo.`,
-                [{ text: "Entendido" }]
-            );
+                actions: [{ label: "Entendido", primary: true }],
+            });
             return;
         }
 
@@ -97,298 +88,238 @@ export default function GameSetup() {
         router.replace("/game/role-reveal");
     };
 
-    const updateName = (index: number, text: string) => {
-        setLocalNames((prev) => prev.map((n, i) => (i === index ? text : n)));
-    };
-
     const deckIsImage = currentDeck?.icon.startsWith("file://") || currentDeck?.icon.startsWith("http");
 
     return (
-        <View className="flex-1 bg-white">
-            <LinearGradient colors={["#FDFCFE", "#FFFFFF"]} style={{ position: "absolute", inset: 0 }} />
-
+        <Screen>
             {/*
-             * El KeyboardAvoidingView va por fuera del SafeAreaView: adentro,
-             * su marco ya venía desplazado por el inset superior y con
-             * behavior="padding" desplazaba de más. En Android, `height` es poco
-             * confiable bajo edge-to-edge, así que lo dejamos sin behavior.
+             * El KeyboardAvoidingView va por fuera del área segura: adentro, su
+             * marco ya viene desplazado por el inset superior y con "padding"
+             * desplaza de más. En Android, "height" es poco confiable bajo
+             * edge-to-edge, así que ahí va sin behavior.
              */}
             <KeyboardAvoidingView
                 behavior={Platform.OS === "ios" ? "padding" : undefined}
                 keyboardVerticalOffset={insets.top}
-                className="flex-1"
+                style={styles.flex}
             >
-                <SafeAreaView className="flex-1">
-                    <View className="flex-1 px-8 pt-6">
-                        <View className="flex-row items-center mb-8">
-                            <TouchableOpacity
-                                onPress={() => {
-                                    haptics.light();
-                                    if (router.canGoBack()) router.back();
-                                    else router.replace("/");
-                                }}
-                                accessibilityRole="button"
-                                accessibilityLabel="Volver"
-                                hitSlop={10}
-                                style={{ width: 48, height: 48 }}
-                                className="bg-white rounded-2xl items-center justify-center border border-gray-100"
-                            >
-                                <ChevronLeft size={24} color={COLORS.gray[900]} />
-                            </TouchableOpacity>
-                            <View className="ml-5">
-                                <Text className="text-4xl font-black text-gray-900 tracking-tighter">Partida</Text>
-                                <Text className="text-primary font-bold text-[11px] uppercase tracking-[4px]">
-                                    Configuración
-                                </Text>
-                            </View>
-                        </View>
+                <Header
+                    title="Partida"
+                    eyebrow="Configuración"
+                    onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+                />
 
-                        <ScrollView
-                            showsVerticalScrollIndicator={false}
-                            className="flex-1"
-                            contentContainerStyle={{ paddingBottom: 40 }}
-                            keyboardShouldPersistTaps="handled"
-                        >
-                            {/* Mazo elegido */}
-                            <View className="mb-9 rounded-[44px] overflow-hidden">
-                                <LinearGradient
-                                    colors={GRADIENTS.primary}
-                                    start={{ x: 0, y: 0 }}
-                                    end={{ x: 1, y: 1 }}
-                                    style={{ padding: 32 }}
-                                >
-                                    <View className="flex-row items-center mb-4">
-                                        <View className="bg-white/20 p-2 rounded-lg">
-                                            <Sparkles size={16} color="white" />
-                                        </View>
-                                        <Text className="text-white/60 font-black text-[10px] uppercase tracking-[3px] ml-3">
-                                            Mazo seleccionado
-                                        </Text>
-                                    </View>
-                                    <View className="flex-row items-center">
-                                        {deckIsImage ? (
-                                            <Image
-                                                source={{ uri: currentDeck!.icon }}
-                                                style={{ width: 48, height: 48, borderRadius: 12, marginRight: 16 }}
-                                                resizeMode="cover"
-                                            />
-                                        ) : (
-                                            <Text className="text-5xl mr-4">{currentDeck?.icon}</Text>
-                                        )}
-                                        <Text
-                                            className="text-white text-3xl font-black flex-1"
-                                            numberOfLines={2}
-                                            adjustsFontSizeToFit
-                                        >
-                                            {currentDeck?.name}
-                                        </Text>
-                                    </View>
-                                    {currentDeck?.audience && (
-                                        <View className="flex-row items-start mt-5 bg-black/20 rounded-2xl p-4">
-                                            <AlertTriangle size={16} color="white" />
-                                            <Text className="text-white/80 font-medium text-xs leading-5 ml-3 flex-1">
-                                                {currentDeck.audience}
-                                            </Text>
-                                        </View>
-                                    )}
-                                </LinearGradient>
-                            </View>
-
-                            {/* Jugadores */}
-                            <Section icon={<Users size={22} color={COLORS.primary.DEFAULT} />} title="¿Cuántos juegan?">
-                                <View className="flex-row flex-wrap" style={{ gap: 10 }}>
-                                    {PLAYER_OPTIONS.map((num) => (
-                                        <TouchableOpacity
-                                            key={num}
-                                            onPress={() => {
-                                                setPlayerCount(num);
-                                                haptics.light();
-                                            }}
-                                            accessibilityRole="button"
-                                            accessibilityState={{ selected: playerCount === num }}
-                                            accessibilityLabel={`${num} jugadores`}
-                                            style={{ width: "22%", aspectRatio: 1 }}
-                                            className={`items-center justify-center rounded-3xl border ${
-                                                playerCount === num
-                                                    ? "bg-primary border-primary"
-                                                    : "bg-white border-gray-100"
-                                            }`}
-                                        >
-                                            <Text
-                                                className={`text-2xl font-black ${
-                                                    playerCount === num ? "text-white" : "text-gray-500"
-                                                }`}
-                                                numberOfLines={1}
-                                                adjustsFontSizeToFit
-                                                maxFontSizeMultiplier={1.4}
-                                            >
-                                                {num}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </View>
-                            </Section>
-
-                            {/* Infiltraos */}
-                            <Section
-                                icon={<UserX size={22} color={COLORS.secondary.DEFAULT} />}
-                                title="¿Cuántos Infiltraos?"
-                            >
-                                <View className="flex-row" style={{ gap: 12 }}>
-                                    {[1, 2].map((num) => {
-                                        const allowed = num <= maxImpostors;
-                                        const selected = impostorCount === num;
-                                        return (
-                                            <TouchableOpacity
-                                                key={num}
-                                                disabled={!allowed}
-                                                onPress={() => {
-                                                    setImpostorCount(num);
-                                                    haptics.light();
-                                                }}
-                                                accessibilityRole="button"
-                                                accessibilityState={{ selected, disabled: !allowed }}
-                                                className={`flex-1 h-20 items-center justify-center rounded-[28px] border ${
-                                                    selected
-                                                        ? "bg-secondary border-secondary"
-                                                        : allowed
-                                                          ? "bg-white border-gray-100"
-                                                          : "bg-gray-50 border-gray-100"
-                                                }`}
-                                                style={{ opacity: allowed ? 1 : 0.45 }}
-                                            >
-                                                <Text
-                                                    className={`text-lg font-black uppercase tracking-widest ${
-                                                        selected ? "text-white" : "text-gray-500"
-                                                    }`}
-                                                    numberOfLines={1}
-                                                    adjustsFontSizeToFit
-                                                    maxFontSizeMultiplier={1.3}
-                                                >
-                                                    {num} {num > 1 ? "Infiltraos" : "Infiltrao"}
-                                                </Text>
-                                            </TouchableOpacity>
-                                        );
-                                    })}
-                                </View>
-                                {maxImpostors < 2 && (
-                                    <Text className="text-gray-500 font-medium text-xs leading-5 mt-3 px-1">
-                                        Con {playerCount} jugadores, dos Infiltraos ganan demasiado rápido: con sacar
-                                        a uno o dos del Pueblo ya empatan. Se habilita desde 7.
-                                    </Text>
-                                )}
-                            </Section>
-
-                            {/* Cronómetro */}
-                            <Section icon={<Clock size={22} color={COLORS.primary.DEFAULT} />} title="Duración de la ronda">
-                                <View className="flex-row flex-wrap" style={{ gap: 10 }}>
-                                    {DURATION_OPTIONS.map((secs) => (
-                                        <TouchableOpacity
-                                            key={secs}
-                                            onPress={() => {
-                                                setTimerDuration(secs);
-                                                haptics.light();
-                                            }}
-                                            accessibilityRole="button"
-                                            accessibilityState={{ selected: timerDuration === secs }}
-                                            className={`px-5 py-4 rounded-2xl border ${
-                                                timerDuration === secs
-                                                    ? "bg-primary border-primary"
-                                                    : "bg-white border-gray-100"
-                                            }`}
-                                        >
-                                            <Text
-                                                className={`font-black ${
-                                                    timerDuration === secs ? "text-white" : "text-gray-500"
-                                                }`}
-                                                numberOfLines={1}
-                                                maxFontSizeMultiplier={1.3}
-                                            >
-                                                {secs < 60 ? `${secs}s` : `${secs / 60} min`}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </View>
-                                <Text className="text-gray-500 font-medium text-xs leading-5 mt-3 px-1">
-                                    Sugerido para {playerCount} jugadores: unos 20 segundos por cabeza.
-                                </Text>
-                            </Section>
-
-                            {/* Nombres */}
-                            <Section icon={<PenLine size={22} color={COLORS.gray[700]} />} title="Nombres">
-                                <View className="bg-gray-50 p-5 rounded-[36px] border border-gray-100">
-                                    {localNames.map((name, index) => {
-                                        const isDupe =
-                                            name.trim() !== "" && dupes.includes(name.trim().toLowerCase());
-                                        return (
-                                            <View
-                                                key={index}
-                                                className={`flex-row items-center mb-3 bg-white rounded-2xl p-3 border ${
-                                                    isDupe ? "border-red-300" : "border-gray-100"
-                                                }`}
-                                            >
-                                                <View className="w-10 h-10 bg-gray-50 rounded-xl items-center justify-center mr-4">
-                                                    <Text className="text-gray-500 font-black">{index + 1}</Text>
-                                                </View>
-                                                <TextInput
-                                                    className="flex-1 text-lg font-bold text-gray-800"
-                                                    placeholder={`Jugador ${index + 1}`}
-                                                    placeholderTextColor="#94A3B8"
-                                                    value={name}
-                                                    onChangeText={(text) => updateName(index, text)}
-                                                    maxLength={14}
-                                                    accessibilityLabel={`Nombre del jugador ${index + 1}`}
-                                                />
-                                            </View>
-                                        );
-                                    })}
-                                </View>
-                                {dupes.length > 0 && (
-                                    <View className="flex-row items-start mt-3 px-1">
-                                        <AlertTriangle size={14} color="#DC2626" />
-                                        <Text className="text-red-500 font-bold text-xs leading-5 ml-2 flex-1">
-                                            Hay nombres repetidos: en la votación van a aparecer dos tarjetas iguales
-                                            y no van a saber a quién están votando.
-                                        </Text>
-                                    </View>
-                                )}
-                            </Section>
-                        </ScrollView>
-
-                        <View className="pb-10 pt-4">
-                            <Button
-                                label="REPARTIR ROLES"
-                                size="xl"
-                                onPress={handleStart}
-                                disabled={!canStart}
-                                className="h-20"
+                <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={styles.scroll}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    <Animated.View entering={FadeInDown.duration(motion.base)}>
+                        <View style={styles.deck}>
+                            <LinearGradient
+                                colors={gradients.accentVivid}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 1 }}
+                                style={StyleSheet.absoluteFill}
                             />
+                            <View style={styles.deckRow}>
+                                <View style={styles.deckIcon}>
+                                    {deckIsImage ? (
+                                        <Image source={{ uri: currentDeck!.icon }} style={styles.deckImage} resizeMode="cover" />
+                                    ) : (
+                                        <Text style={styles.deckEmoji}>{currentDeck?.icon}</Text>
+                                    )}
+                                </View>
+                                <View style={styles.deckText}>
+                                    <Text variant="label" tone="onAccent">
+                                        Mazo elegido
+                                    </Text>
+                                    <Text variant="heading" tone="onAccent" numberOfLines={2} adjustsFontSizeToFit>
+                                        {currentDeck?.name}
+                                    </Text>
+                                </View>
+                            </View>
+                            {currentDeck?.audience ? (
+                                <View style={styles.audience}>
+                                    <TriangleAlert size={15} color={colors.textOnAccent} />
+                                    <Text variant="small" tone="onAccent" style={styles.audienceText}>
+                                        {currentDeck.audience}
+                                    </Text>
+                                </View>
+                            ) : null}
                         </View>
-                    </View>
-                </SafeAreaView>
+                    </Animated.View>
+
+                    <Section icon={<Users size={19} color={colors.accentBright} />} title="¿Cuántos juegan?" delay={60}>
+                        <View style={styles.grid}>
+                            {PLAYER_OPTIONS.map((n) => (
+                                <Choice
+                                    key={n}
+                                    label={String(n)}
+                                    selected={playerCount === n}
+                                    onPress={() => setPlayerCount(n)}
+                                    accessibilityLabel={`${n} jugadores`}
+                                    style={styles.gridCell}
+                                />
+                            ))}
+                        </View>
+                    </Section>
+
+                    <Section icon={<UserX size={19} color={colors.accentBright} />} title="¿Cuántos Infiltraos?" delay={120}>
+                        <View style={styles.pair}>
+                            {[1, 2].map((n) => (
+                                <Choice
+                                    key={n}
+                                    label={n === 1 ? "1 Infiltrao" : "2 Infiltraos"}
+                                    selected={impostorCount === n}
+                                    disabled={n > maxImpostors}
+                                    onPress={() => setImpostorCount(n)}
+                                    style={styles.pairCell}
+                                />
+                            ))}
+                        </View>
+                        {maxImpostors < 2 && (
+                            <Text variant="small" tone="faint" style={styles.note}>
+                                Con {playerCount} jugadores, dos Infiltraos ganan demasiado rápido: con sacar a uno o
+                                dos del Pueblo ya empatan. Se habilita desde 7.
+                            </Text>
+                        )}
+                    </Section>
+
+                    <Section icon={<Clock size={19} color={colors.accentBright} />} title="Duración de la ronda" delay={180}>
+                        <View style={styles.grid}>
+                            {DURATION_OPTIONS.map((secs) => (
+                                <Choice
+                                    key={secs}
+                                    label={secs < 60 ? `${secs}s` : `${secs / 60} min`}
+                                    selected={timerDuration === secs}
+                                    onPress={() => setTimerDuration(secs)}
+                                    style={styles.durationCell}
+                                />
+                            ))}
+                        </View>
+                        <Text variant="small" tone="faint" style={styles.note}>
+                            Sugerido para {playerCount} jugadores: unos 20 segundos por cabeza.
+                        </Text>
+                    </Section>
+
+                    <Section icon={<PenLine size={19} color={colors.accentBright} />} title="Nombres" delay={240}>
+                        <Surface padded={false} style={styles.names}>
+                            {localNames.map((name, i) => {
+                                const isDupe = name.trim() !== "" && dupes.includes(name.trim().toLowerCase());
+                                return (
+                                    <Field
+                                        key={i}
+                                        badge={String(i + 1)}
+                                        value={name}
+                                        onChangeText={(text) =>
+                                            setLocalNames((prev) => prev.map((n, j) => (j === i ? text : n)))
+                                        }
+                                        placeholder={`Jugador ${i + 1}`}
+                                        maxLength={14}
+                                        invalid={isDupe}
+                                        accessibilityLabel={`Nombre del jugador ${i + 1}`}
+                                        containerStyle={styles.nameField}
+                                    />
+                                );
+                            })}
+                        </Surface>
+                        {dupes.length > 0 && (
+                            <View style={styles.warnRow}>
+                                <TriangleAlert size={14} color={colors.danger} />
+                                <Text variant="small" tone="danger" style={styles.warnText}>
+                                    Hay nombres repetidos: en la votación van a aparecer dos tarjetas iguales y no van
+                                    a saber a quién están votando.
+                                </Text>
+                            </View>
+                        )}
+                    </Section>
+                </ScrollView>
+
+                <View style={styles.footer}>
+                    <Button label="Repartir roles" onPress={start} disabled={!canStart} />
+                </View>
             </KeyboardAvoidingView>
-        </View>
+        </Screen>
     );
 }
 
 function Section({
     icon,
     title,
+    delay,
     children,
 }: {
     icon: React.ReactNode;
     title: string;
+    delay: number;
     children: React.ReactNode;
 }) {
     return (
-        <View className="mb-9">
-            <View className="flex-row items-center mb-5">
-                <View className="w-12 h-12 bg-gray-50 rounded-2xl items-center justify-center mr-4">{icon}</View>
-                <Text className="text-2xl font-black text-gray-900 tracking-tight flex-1" numberOfLines={2}>
+        <Animated.View entering={FadeInDown.delay(delay).duration(motion.base)} style={styles.section}>
+            <View style={styles.sectionHead}>
+                <View style={styles.sectionIcon}>{icon}</View>
+                <Text variant="heading" style={styles.sectionTitle} numberOfLines={2}>
                     {title}
                 </Text>
             </View>
             {children}
-        </View>
+        </Animated.View>
     );
 }
+
+const styles = StyleSheet.create({
+    flex: { flex: 1 },
+    scroll: { paddingBottom: space.xxl },
+
+    deck: { borderRadius: radius.xl, overflow: "hidden", padding: space.xl },
+    deckRow: { flexDirection: "row", alignItems: "center", gap: space.lg },
+    deckIcon: {
+        width: 58,
+        height: 58,
+        borderRadius: radius.md,
+        backgroundColor: "rgba(0,0,0,0.18)",
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+    },
+    deckImage: { width: 58, height: 58 },
+    deckEmoji: { fontSize: 30, lineHeight: 38 },
+    deckText: { flex: 1, gap: 2 },
+    audience: {
+        flexDirection: "row",
+        gap: space.sm,
+        marginTop: space.lg,
+        padding: space.md,
+        borderRadius: radius.sm,
+        backgroundColor: "rgba(0,0,0,0.2)",
+    },
+    audienceText: { flex: 1 },
+
+    section: { marginTop: space.xxl },
+    sectionHead: { flexDirection: "row", alignItems: "center", gap: space.md, marginBottom: space.lg },
+    sectionIcon: {
+        width: 38,
+        height: 38,
+        borderRadius: radius.sm,
+        backgroundColor: colors.accentSoft,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    sectionTitle: { flex: 1 },
+
+    grid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    gridCell: { width: "22.4%", aspectRatio: 1 },
+    durationCell: { width: "31.5%" },
+    pair: { flexDirection: "row", gap: space.md },
+    pairCell: { flex: 1, minHeight: 62 },
+    note: { marginTop: space.md },
+
+    names: { padding: space.md, gap: space.sm },
+    nameField: { backgroundColor: "transparent", borderColor: colors.hairline },
+
+    warnRow: { flexDirection: "row", gap: space.sm, marginTop: space.md, alignItems: "flex-start" },
+    warnText: { flex: 1 },
+
+    footer: { paddingTop: space.md, paddingBottom: space.xl },
+});

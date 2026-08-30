@@ -1,20 +1,23 @@
-import { View, Text, TouchableOpacity, ScrollView, Switch, Linking, Share, Alert } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Linking, ScrollView, Share, StyleSheet } from "react-native";
 import { router } from "expo-router";
 import Constants from "expo-constants";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import BookOpen from "lucide-react-native/icons/book-open";
-import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import Share2 from "lucide-react-native/icons/share-2";
 import ShieldCheck from "lucide-react-native/icons/shield-check";
 import Zap from "lucide-react-native/icons/zap";
-import { COLORS } from "../constants/theme";
-import { LinearGradient } from "expo-linear-gradient";
-import { useHaptics } from "../hooks/useHaptics";
+import Trophy from "lucide-react-native/icons/trophy";
 import { useSettingsStore } from "../store/useSettingsStore";
 import { useDeckStore } from "../store/useDeckStore";
 import { useGameStore } from "../store/useGameStore";
+import { Screen, Header } from "../ui/Screen";
+import { Text } from "../ui/Text";
+import { Surface } from "../ui/Surface";
+import { Divider, Row, Toggle } from "../ui/Field";
+import { useDialog } from "../ui/Dialog";
+import { colors, motion, space } from "../theme/tokens";
+import { useHaptics } from "../hooks/useHaptics";
 
 const SHARE_URL = "https://github.com/matiasbourgeois/infiltrao-app";
 
@@ -29,221 +32,138 @@ export default function Settings() {
     const gamesPlayed = useGameStore((s) => s.gamesPlayed);
 
     const haptics = useHaptics();
+    const dialog = useDialog();
     const version = Constants.expoConfig?.version ?? "1.0.0";
 
-    const handleShare = async () => {
+    const share = async () => {
         haptics.light();
         try {
-            await Share.share({
-                message: `Jugá al Infiltrao, el juego del pueblo. ${SHARE_URL}`,
-            });
+            await Share.share({ message: `Jugá al Infiltrao, el juego del pueblo. ${SHARE_URL}` });
         } catch {
             // El usuario canceló el share sheet.
         }
     };
 
-    const handleResetWords = () => {
-        Alert.alert(
-            "Reiniciar palabras",
-            "La app evita repetir las palabras que ya salieron. Esto borra esa memoria y todos los mazos vuelven a estar completos.",
-            [
-                { text: "Cancelar", style: "cancel" },
-                {
-                    text: "Reiniciar",
-                    style: "destructive",
-                    onPress: () => {
-                        forgetUsedWords();
-                        haptics.success();
-                    },
-                },
-            ]
-        );
-    };
-
     return (
-        <View className="flex-1 bg-white">
-            <LinearGradient colors={["#FDFCFE", "#FFFFFF"]} style={{ position: "absolute", inset: 0 }} />
+        <Screen>
+            <Header
+                title="Ajustes"
+                onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+            />
 
-            <SafeAreaView className="flex-1">
-                <View className="flex-1 px-7 pt-6">
-                    <View className="flex-row items-center mb-8">
-                        <TouchableOpacity
-                            onPress={() => {
-                                haptics.light();
-                                if (router.canGoBack()) router.back();
-                                else router.replace("/");
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel="Volver"
-                            hitSlop={10}
-                            style={{ width: 48, height: 48 }}
-                            className="bg-white rounded-2xl items-center justify-center border border-gray-100"
-                        >
-                            <ChevronLeft size={24} color={COLORS.gray[900]} />
-                        </TouchableOpacity>
-                        <Text className="ml-5 text-4xl font-black text-gray-900 tracking-tighter">Ajustes</Text>
-                    </View>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+                <Group title="Juego" delay={0}>
+                    <Row
+                        icon={<ShieldCheck size={19} color={colors.accentBright} />}
+                        title="Modo Familiar"
+                        subtitle="Saca del sorteo lo que no va con chicos en la mesa"
+                        trailing={<Toggle value={familyMode} onChange={toggleFamilyMode} label="Modo Familiar" />}
+                    />
+                    <Divider />
+                    <Row
+                        icon={<Zap size={19} color={colors.accentBright} />}
+                        title="Vibración"
+                        subtitle="Respuesta táctil al tocar"
+                        trailing={<Toggle value={hapticsEnabled} onChange={toggleHaptics} label="Vibración" />}
+                    />
+                </Group>
 
-                    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
-                        <Group title="Juego">
-                            <Row
-                                icon={<ShieldCheck size={20} color={COLORS.primary.DEFAULT} />}
-                                title="Modo Familiar"
-                                subtitle="Saca del sorteo lo que no va con chicos en la mesa"
-                            >
-                                <Switch
-                                    trackColor={{ false: "#E2E8F0", true: COLORS.primary.DEFAULT }}
-                                    thumbColor="#FFFFFF"
-                                    value={familyMode}
-                                    onValueChange={() => {
-                                        haptics.light();
-                                        toggleFamilyMode();
-                                    }}
-                                    accessibilityLabel="Modo Familiar"
-                                />
-                            </Row>
-
+                <Group title="Partidas" delay={80}>
+                    <Row
+                        icon={<RotateCcw size={19} color={colors.accentBright} />}
+                        title="Reiniciar palabras usadas"
+                        subtitle="Volvé a habilitar todas las palabras de todos los mazos"
+                        onPress={() =>
+                            dialog.confirm({
+                                title: "¿Reiniciar palabras?",
+                                message:
+                                    "La app evita repetir las palabras que ya salieron. Esto borra esa memoria y todos los mazos vuelven a estar completos.",
+                                confirmLabel: "Reiniciar",
+                                tone: "warn",
+                                onConfirm: () => {
+                                    forgetUsedWords();
+                                    haptics.success();
+                                },
+                            })
+                        }
+                    />
+                    {gamesPlayed > 0 && (
+                        <>
                             <Divider />
-
                             <Row
-                                icon={<Zap size={20} color={COLORS.primary.DEFAULT} />}
-                                title="Vibración"
-                                subtitle="Respuesta táctil al tocar"
-                            >
-                                <Switch
-                                    trackColor={{ false: "#E2E8F0", true: COLORS.primary.DEFAULT }}
-                                    thumbColor="#FFFFFF"
-                                    value={hapticsEnabled}
-                                    onValueChange={() => {
-                                        haptics.light();
-                                        toggleHaptics();
-                                    }}
-                                    accessibilityLabel="Vibración"
-                                />
-                            </Row>
-                        </Group>
-
-                        <Group title="Partidas">
-                            <PressableRow
-                                icon={<RotateCcw size={20} color={COLORS.primary.DEFAULT} />}
-                                title="Reiniciar palabras usadas"
-                                subtitle="Volvé a habilitar todas las palabras de todos los mazos"
-                                onPress={handleResetWords}
-                            />
-                            {gamesPlayed > 0 && (
-                                <>
-                                    <Divider />
-                                    <PressableRow
-                                        icon={<RotateCcw size={20} color={COLORS.gray[500]} />}
-                                        title="Borrar el marcador"
-                                        subtitle={`${gamesPlayed} ${gamesPlayed === 1 ? "partida jugada" : "partidas jugadas"} en esta sesión`}
-                                        onPress={() => {
+                                icon={<Trophy size={19} color={colors.accentBright} />}
+                                title="Borrar el marcador"
+                                subtitle={`${gamesPlayed} ${gamesPlayed === 1 ? "partida jugada" : "partidas jugadas"} en esta sesión`}
+                                onPress={() =>
+                                    dialog.confirm({
+                                        title: "¿Borrar el marcador?",
+                                        message: "Se pierden los puntos de esta sesión.",
+                                        confirmLabel: "Borrar",
+                                        onConfirm: () => {
                                             resetSession();
                                             haptics.success();
-                                        }}
-                                    />
-                                </>
-                            )}
-                        </Group>
-
-                        <Group title="Ayuda">
-                            <PressableRow
-                                icon={<BookOpen size={20} color={COLORS.primary.DEFAULT} />}
-                                title="Cómo se juega"
-                                subtitle="Las reglas completas"
-                                onPress={() => {
-                                    haptics.light();
-                                    router.push("/rules");
-                                }}
+                                        },
+                                    })
+                                }
                             />
-                            <Divider />
-                            <PressableRow
-                                icon={<Share2 size={20} color={COLORS.primary.DEFAULT} />}
-                                title="Compartir la app"
-                                subtitle="Pasásela al grupo"
-                                onPress={handleShare}
-                            />
-                        </Group>
+                        </>
+                    )}
+                </Group>
 
-                        <View className="items-center py-8">
-                            <Text className="text-gray-300 font-bold text-[11px] uppercase tracking-[4px]">
-                                Infiltrao v{version}
-                            </Text>
-                            <TouchableOpacity
-                                onPress={() => Linking.openURL(SHARE_URL).catch(() => {})}
-                                accessibilityRole="link"
-                                accessibilityLabel="Código fuente"
-                                hitSlop={12}
-                                className="mt-3 py-3 px-6"
-                            >
-                                <Text className="text-gray-500 font-bold text-xs">Código fuente</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </ScrollView>
-                </View>
-            </SafeAreaView>
-        </View>
+                <Group title="Ayuda" delay={160}>
+                    <Row
+                        icon={<BookOpen size={19} color={colors.accentBright} />}
+                        title="Cómo se juega"
+                        subtitle="Las reglas completas"
+                        onPress={() => router.push("/rules")}
+                    />
+                    <Divider />
+                    <Row
+                        icon={<Share2 size={19} color={colors.accentBright} />}
+                        title="Compartir la app"
+                        subtitle="Pasásela al grupo"
+                        onPress={share}
+                    />
+                </Group>
+
+                <Animated.View entering={FadeInDown.delay(240).duration(motion.base)} style={styles.footer}>
+                    <Text variant="label" tone="faint" center>
+                        Infiltrao v{version}
+                    </Text>
+                    <Text
+                        variant="small"
+                        tone="faint"
+                        center
+                        style={styles.link}
+                        onPress={() => Linking.openURL(SHARE_URL).catch(() => {})}
+                        accessibilityRole="link"
+                    >
+                        Código fuente
+                    </Text>
+                </Animated.View>
+            </ScrollView>
+        </Screen>
     );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+function Group({ title, delay, children }: { title: string; delay: number; children: React.ReactNode }) {
     return (
-        <View className="mb-8">
-            <Text className="text-gray-500 font-black text-[11px] uppercase tracking-[4px] mb-4 px-1">
+        <Animated.View entering={FadeInDown.delay(delay).duration(motion.base)} style={styles.group}>
+            <Text variant="label" tone="faint" style={styles.groupTitle}>
                 {title}
             </Text>
-            <View className="bg-gray-50 rounded-[28px] px-5 py-2 border border-gray-100">{children}</View>
-        </View>
+            <Surface padded={false} style={styles.groupBody}>
+                {children}
+            </Surface>
+        </Animated.View>
     );
 }
 
-function Row({
-    icon,
-    title,
-    subtitle,
-    children,
-}: {
-    icon: React.ReactNode;
-    title: string;
-    subtitle?: string;
-    children?: React.ReactNode;
-}) {
-    return (
-        <View className="flex-row items-center justify-between py-4">
-            <View className="flex-row items-center flex-1 mr-3">
-                <View className="bg-white p-3 rounded-2xl mr-4 border border-gray-100">{icon}</View>
-                <View className="flex-1">
-                    <Text className="text-gray-900 font-black text-base">{title}</Text>
-                    {subtitle && (
-                        <Text className="text-gray-500 font-medium text-xs mt-0.5 leading-4">{subtitle}</Text>
-                    )}
-                </View>
-            </View>
-            {children}
-        </View>
-    );
-}
-
-function PressableRow(props: {
-    icon: React.ReactNode;
-    title: string;
-    subtitle?: string;
-    onPress: () => void;
-}) {
-    return (
-        <TouchableOpacity
-            onPress={props.onPress}
-            accessibilityRole="button"
-            accessibilityLabel={props.title}
-            activeOpacity={0.7}
-        >
-            <Row icon={props.icon} title={props.title} subtitle={props.subtitle}>
-                <ChevronRight size={18} color={COLORS.gray[300]} />
-            </Row>
-        </TouchableOpacity>
-    );
-}
-
-function Divider() {
-    return <View className="h-[1px] bg-gray-200/60 ml-16" />;
-}
+const styles = StyleSheet.create({
+    scroll: { paddingBottom: space.xxl },
+    group: { marginBottom: space.xl },
+    groupTitle: { marginBottom: space.md, marginLeft: space.xs },
+    groupBody: { paddingHorizontal: space.lg },
+    footer: { alignItems: "center", marginTop: space.lg, gap: space.sm },
+    link: { paddingVertical: space.sm, paddingHorizontal: space.lg },
+});

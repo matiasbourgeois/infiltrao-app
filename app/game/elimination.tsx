@@ -1,17 +1,20 @@
 import { useRef, useState } from "react";
-import { View, Text } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { MotiView } from "moti";
+import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import ShieldAlert from "lucide-react-native/icons/shield-alert";
 import User from "lucide-react-native/icons/user";
 import XCircle from "lucide-react-native/icons/circle-x";
 import { useGameStore } from "../../store/useGameStore";
 import { useAbandonGame, useGameGuard } from "../../hooks/useGameGuard";
 import { useHaptics } from "../../hooks/useHaptics";
-import { Button } from "../../components/Button";
-import { COLORS } from "../../constants/theme";
+import { Screen } from "../../ui/Screen";
+import { Text } from "../../ui/Text";
+import { Button } from "../../ui/Button";
+import { Surface } from "../../ui/Surface";
+import { Stat } from "../../ui/Field";
+import { colors, elevation, gradients, motion, radius, space } from "../../theme/tokens";
 import { civiliansAlive, impostorsAlive } from "../../game/engine";
 
 /**
@@ -33,12 +36,8 @@ export default function EliminationScreen() {
      * `router.replace` no navega: encola la acción y el router la despacha en un
      * efecto. O sea que entre que se llama a `nextRound()` —que limpia el
      * eliminado— y que la navegación ocurre, esta pantalla alcanza a
-     * re-renderizarse con el estado ya vacío: la tarjeta pasaba de verde "era
-     * infiltrao" a roja "era del pueblo", con el nombre en blanco, justo a la
-     * salida.
-     *
-     * Congelarlo también es lo correcto semánticamente: esto es el parte de algo
-     * que ya pasó, no una vista en vivo.
+     * re-renderizarse con el estado ya vacío: la tarjeta pasaba de "era
+     * infiltrao" a "era del pueblo", con el nombre en blanco, justo a la salida.
      */
     const [snapshot] = useState(() => {
         const { players, lastEliminatedId, lastGuessWasRight } = useGameStore.getState();
@@ -57,7 +56,7 @@ export default function EliminationScreen() {
 
     if (!ready) return null;
 
-    const handleNext = () => {
+    const next = () => {
         if (advanced.current) return;
         advanced.current = true;
         haptics.medium();
@@ -66,101 +65,106 @@ export default function EliminationScreen() {
     };
 
     return (
-        <View className="flex-1 bg-white">
-            <LinearGradient
-                colors={snapshot.wasImpostor ? ["#ECFDF5", "#FFFFFF"] : ["#FEF2F2", "#FFFFFF"]}
-                style={{ position: "absolute", inset: 0 }}
-            />
+        <Screen still tint={snapshot.wasImpostor ? "accent" : "warn"}>
+            <View style={styles.body}>
+                <Animated.View
+                    entering={ZoomIn.springify().damping(15)}
+                    style={[styles.icon, snapshot.wasImpostor ? elevation.glow : elevation.glowWarn]}
+                >
+                    <LinearGradient
+                        colors={snapshot.wasImpostor ? gradients.good : gradients.danger}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={StyleSheet.absoluteFill}
+                    />
+                    {snapshot.wasImpostor ? (
+                        <ShieldAlert size={34} color={colors.textOnAccent} />
+                    ) : (
+                        <User size={34} color={colors.textOnAccent} />
+                    )}
+                </Animated.View>
 
-            <SafeAreaView className="flex-1">
-                <View className="flex-1 px-8 justify-center">
-                    <MotiView
-                        from={{ opacity: 0, scale: 0.92 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ type: "spring", damping: 14 }}
-                        className="items-center"
-                    >
-                        <View
-                            className={`p-7 rounded-full mb-6 ${
-                                snapshot.wasImpostor ? "bg-emerald-100" : "bg-red-100"
-                            }`}
-                        >
-                            {snapshot.wasImpostor ? (
-                                <ShieldAlert size={54} color="#047857" />
-                            ) : (
-                                <User size={54} color="#B91C1C" />
-                            )}
-                        </View>
+                <Animated.View entering={FadeIn.delay(80).duration(motion.base)} style={styles.headline}>
+                    <Text variant="label" tone="muted" center>
+                        Se fue de la mesa
+                    </Text>
+                    <Text variant="display" center numberOfLines={2} adjustsFontSizeToFit style={styles.name}>
+                        {snapshot.name.toUpperCase()}
+                    </Text>
+                </Animated.View>
 
-                        <Text className="text-gray-500 font-black text-[11px] uppercase tracking-[4px] mb-2">
-                            Se fue de la mesa
-                        </Text>
+                <Animated.View entering={FadeInDown.delay(180).duration(motion.base)}>
+                    <View style={[styles.verdict, snapshot.wasImpostor ? styles.verdictGood : styles.verdictBad]}>
                         <Text
-                            className="text-5xl font-black text-gray-900 tracking-tighter text-center mb-4"
-                            numberOfLines={2}
+                            variant="label"
+                            tone={snapshot.wasImpostor ? "good" : "danger"}
+                            center
+                            numberOfLines={1}
                             adjustsFontSizeToFit
                         >
-                            {snapshot.name.toUpperCase()}
+                            {snapshot.wasImpostor ? "Era Infiltrao" : "Era del Pueblo"}
                         </Text>
+                    </View>
+                </Animated.View>
 
-                        <View
-                            className={`px-6 py-3 rounded-full mb-8 ${
-                                snapshot.wasImpostor ? "bg-emerald-700" : "bg-red-700"
-                            }`}
-                        >
-                            <Text
-                                className="text-white font-black text-sm uppercase tracking-widest"
-                                numberOfLines={1}
-                                adjustsFontSizeToFit
-                                maxFontSizeMultiplier={1.3}
-                            >
-                                {snapshot.wasImpostor ? "Era Infiltrao" : "Era del Pueblo"}
-                            </Text>
+                {snapshot.guessWasWrong && (
+                    <Animated.View entering={FadeIn.delay(260).duration(motion.base)} style={styles.missed}>
+                        <XCircle size={15} color={colors.textFaint} />
+                        <Text variant="small" tone="muted">
+                            Arriesgó la palabra y no acertó
+                        </Text>
+                    </Animated.View>
+                )}
+
+                <Animated.View entering={FadeInDown.delay(320).duration(motion.base)} style={styles.counts}>
+                    <Surface>
+                        <Text variant="label" tone="faint" center>
+                            Quedan en la mesa
+                        </Text>
+                        <View style={styles.statRow}>
+                            <Stat value={snapshot.civilians} label="del Pueblo" tone="accent" />
+                            <View style={styles.statDivider} />
+                            <Stat
+                                value={snapshot.impostors}
+                                label={snapshot.impostors === 1 ? "Infiltrao" : "Infiltraos"}
+                                tone="warn"
+                            />
                         </View>
+                    </Surface>
+                </Animated.View>
+            </View>
 
-                        {snapshot.guessWasWrong && (
-                            <View className="bg-gray-50 border border-gray-100 rounded-[28px] px-6 py-5 mb-8 w-full">
-                                <View className="flex-row items-center justify-center mb-1">
-                                    <XCircle size={16} color={COLORS.gray[500]} />
-                                    <Text className="text-gray-600 font-black text-xs uppercase tracking-widest ml-2">
-                                        Erró la palabra
-                                    </Text>
-                                </View>
-                                <Text className="text-gray-500 font-medium text-center text-sm leading-5">
-                                    Arriesgó y no acertó, así que la partida sigue.
-                                </Text>
-                            </View>
-                        )}
-
-                        <View className="bg-white border border-gray-100 rounded-[28px] px-8 py-6 w-full mb-10">
-                            <Text className="text-gray-500 font-black text-[10px] uppercase tracking-[3px] text-center mb-3">
-                                Quedan en la mesa
-                            </Text>
-                            <View className="flex-row justify-center items-center">
-                                <View className="items-center px-6">
-                                    <Text className="text-4xl font-black text-primary">{snapshot.civilians}</Text>
-                                    <Text className="text-gray-500 font-bold text-[11px] uppercase tracking-wider mt-1">
-                                        del Pueblo
-                                    </Text>
-                                </View>
-                                <View className="w-[1px] h-12 bg-gray-100" />
-                                <View className="items-center px-6">
-                                    <Text className="text-4xl font-black text-secondary-dark">
-                                        {snapshot.impostors}
-                                    </Text>
-                                    <Text className="text-gray-500 font-bold text-[11px] uppercase tracking-wider mt-1">
-                                        {snapshot.impostors === 1 ? "Infiltrao" : "Infiltraos"}
-                                    </Text>
-                                </View>
-                            </View>
-                        </View>
-
-                        <View className="w-full">
-                            <Button label="SIGUIENTE RONDA" size="xl" onPress={handleNext} className="h-20" />
-                        </View>
-                    </MotiView>
-                </View>
-            </SafeAreaView>
-        </View>
+            <View style={styles.footer}>
+                <Button label="Siguiente ronda" onPress={next} />
+            </View>
+        </Screen>
     );
 }
+
+const styles = StyleSheet.create({
+    body: { flex: 1, alignItems: "center", justifyContent: "center" },
+    icon: {
+        width: 78,
+        height: 78,
+        borderRadius: radius.pill,
+        overflow: "hidden",
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    headline: { marginTop: space.xl, alignItems: "center", alignSelf: "stretch" },
+    name: { marginTop: space.sm },
+    verdict: {
+        marginTop: space.lg,
+        paddingHorizontal: space.xl,
+        paddingVertical: space.md,
+        borderRadius: radius.pill,
+        borderWidth: StyleSheet.hairlineWidth * 2,
+    },
+    verdictGood: { backgroundColor: colors.goodSoft, borderColor: colors.good },
+    verdictBad: { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
+    missed: { flexDirection: "row", alignItems: "center", gap: space.sm, marginTop: space.lg },
+    counts: { alignSelf: "stretch", marginTop: space.xxl },
+    statRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: space.lg },
+    statDivider: { width: StyleSheet.hairlineWidth * 2, height: 42, backgroundColor: colors.hairline },
+    footer: { paddingBottom: space.xl },
+});

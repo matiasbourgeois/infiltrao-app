@@ -6,7 +6,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "runtimeVersion": {
       "policy": "appVersion"
@@ -17,7 +17,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F5F3FF"
+      "backgroundColor": "#08080C"
     },
     "ios": {
       "bundleIdentifier": "com.matiasbourgeois.infiltrao",
@@ -26,7 +26,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#7C3AED"
+        "backgroundColor": "#12121C"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
@@ -43,13 +43,15 @@
         {
           "photosPermission": "Elegí una foto de tu galería para usarla como ícono de tu mazo."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "extra": {
       "router": {},
       "eas": {
         "projectId": "7b0e6d0d-82ef-4558-bf18-0bf56921f994"
       }
-    }
+    },
+    "backgroundColor": "#08080C"
   }
 }
