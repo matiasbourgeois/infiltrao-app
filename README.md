@@ -10,7 +10,7 @@ entienden acá.
 ## Cómo se juega
 
 1. Cada jugador mira su carta en privado. Los del Pueblo ven la palabra; el
-   Infiltrao ve que le tocó ser Infiltrao.
+   Infiltrao ve que no tiene.
 2. Ronda de pistas: cada uno dice **una sola palabra** relacionada con la clave,
    sin repetir las que ya se dijeron.
 3. Se debate y se vota. El votado queda afuera y se revela su rol.
@@ -48,8 +48,9 @@ game/engine.ts     Las reglas del juego, como funciones puras y testeadas.
                    El azar entra por un parámetro `rng` inyectable.
 store/             Estado con Zustand. El game store orquesta; el engine decide.
 app/               Pantallas (expo-router). Ruteo por archivo.
+ui/                Los componentes de la interfaz.
+theme/tokens.ts    Color, espacio, tipografía, elevación y motion.
 data/decks.ts      Los mazos. Es el activo del proyecto.
-components/        UI compartida.
 ```
 
 La lógica del juego está deliberadamente afuera de React: `game/engine.ts` no
@@ -59,6 +60,29 @@ reparto de roles y el sorteo de palabras se pueden testear de verdad.
 El cronómetro lo maneja el store contra una hora de fin absoluta, con un único
 intervalo a nivel de módulo. Contar ticks desde un componente acumulaba error y
 dejaba intervalos vivos al navegar.
+
+## El diseño
+
+La app es oscura porque el juego se juega de noche alrededor de una mesa: un
+fondo claro encandila en penumbra. Todo sale de ahí — negro con un dejo de
+índigo, superficies de vidrio translúcido, y un violeta luminoso como único
+acento.
+
+Los estilos son `StyleSheet` con tokens, no clases de utilidad. La versión
+anterior usaba NativeWind, y ahí un `className` sobre un componente que la
+librería no registra se descarta en silencio: así fue como la app terminó rota
+en iOS sin que nada avisara. Con `StyleSheet`, un estilo mal puesto es un error
+de tipos.
+
+La tipografía es **Archivo**, de Omnibus-Type, una fundición argentina. Está
+dibujada pensando en el español, que importa en una app llena de PALABRAS EN
+MAYÚSCULA: los acentos de las mayúsculas no se salen de la caja. Ojo con el
+interlineado — la caja de línea de Archivo Black mide 1,088em, así que cualquier
+tamaño nuevo necesita `lineHeight >= 1.10 * fontSize` o Android corta las tildes.
+
+Los diálogos son propios, no `Alert.alert`. El cuadro nativo de Android aparece
+blanco, con la tipografía del sistema, en el medio de una app oscura — y sale
+justo en los momentos que más importan.
 
 ## Editar los mazos
 
@@ -88,4 +112,4 @@ entre sí, no cuando son obscuras.
   revisión de las tiendas. Si preferís cero red, sacá `expo-updates` de las
   dependencias y el bloque `updates` de `app.json`.
 - Los íconos se importan de a uno (ver `metro.config.js`): el barrel de lucide
-  metía 1.668 íconos en el bundle para los 33 que se usan.
+  metía 1.668 íconos en el bundle para las pocas decenas que se usan.
