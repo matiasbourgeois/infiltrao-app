@@ -181,7 +181,7 @@ function Cover({ onReveal }: { onReveal: () => void }) {
                 style={({ pressed }) => [styles.cover, pressed && styles.coverPressed]}
             >
                 <LinearGradient
-                    colors={["#1C1C2A", "#101018"]}
+                    colors={gradients.dim}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={StyleSheet.absoluteFill}
@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
     roleLabel: { marginTop: space.lg, marginBottom: space.md },
     wordWell: {
         alignSelf: "stretch",
-        backgroundColor: "#0C0C12",
+        backgroundColor: colors.well,
         borderRadius: radius.lg,
         paddingVertical: space.xl,
         paddingHorizontal: space.lg,

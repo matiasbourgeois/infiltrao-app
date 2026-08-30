@@ -1,13 +1,10 @@
 import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useKeepAwake } from "expo-keep-awake";
 import Animated, {
-    FadeIn,
     FadeInDown,
-    FadeOut,
-    ZoomIn,
     useAnimatedStyle,
     useSharedValue,
     withRepeat,
@@ -25,6 +22,7 @@ import { Screen } from "../../ui/Screen";
 import { Text } from "../../ui/Text";
 import { Button } from "../../ui/Button";
 import { Surface } from "../../ui/Surface";
+import { Sheet } from "../../ui/Sheet";
 import { colors, elevation, gradients, motion, radius, space } from "../../theme/tokens";
 import { alive } from "../../game/engine";
 
@@ -193,83 +191,55 @@ export default function GameRound() {
                 />
             </View>
 
-            <Modal
-                visible={peekPlayer !== null}
-                transparent
-                animationType="none"
-                statusBarTranslucent
-                navigationBarTranslucent
-                onRequestClose={closePeek}
-            >
-                <Animated.View
-                    entering={FadeIn.duration(motion.instant)}
-                    exiting={FadeOut.duration(motion.instant)}
-                    style={[StyleSheet.absoluteFill, styles.scrim]}
-                >
-                    <Pressable style={StyleSheet.absoluteFill} onPress={closePeek} accessibilityLabel="Cerrar" />
-                </Animated.View>
-
-                <View style={styles.peekCenter} pointerEvents="box-none">
-                    <Animated.View entering={ZoomIn.springify().damping(18)} style={styles.peekCard}>
-                        {!peekConfirmed ? (
-                            <>
-                                <Text variant="label" tone="muted" center>
-                                    Confirmá que sos
-                                </Text>
-                                <Text variant="title" center numberOfLines={2} adjustsFontSizeToFit style={styles.peekWho}>
-                                    {peekPlayer?.name.toUpperCase()}
-                                </Text>
-                                {/* Antes esto decía "vas a ver su rol y su palabra":
-                                    le anunciaba el premio a quien tocara el nombre
-                                    de otro. */}
-                                <Text variant="small" tone="muted" center style={styles.peekWarn}>
-                                    Si no sos vos, cancelá. La mesa te está viendo.
-                                </Text>
-                                <View style={styles.peekActions}>
-                                    <Button
-                                        label="Sí, soy yo"
-                                        size="md"
-                                        onPress={() => {
-                                            haptics.heavy();
-                                            setPeekConfirmed(true);
-                                        }}
-                                    />
-                                    <Button label="Cancelar" size="md" variant="glass" onPress={closePeek} />
-                                </View>
-                            </>
-                        ) : (
-                            <>
-                                {/*
-                                 * Los dos roles comparten cromática y tamaño. Al
-                                 * infiltrado no le hace falta que le repitan que
-                                 * lo es: lo que vino a buscar acá es la palabra,
-                                 * y él no tiene.
-                                 */}
-                                <Text variant="label" tone="muted" center>
-                                    Tu palabra
-                                </Text>
-                                {/* Mismo tratamiento que la carta de rol: pozo
-                                    oscuro con la palabra en violeta. Antes acá
-                                    estaba al revés y parecían dos apps. */}
-                                <View style={styles.peekWordWell}>
-                                    <Text
-                                        variant="title"
-                                        tone="accent"
-                                        center
-                                        numberOfLines={1}
-                                        adjustsFontSizeToFit
-                                    >
-                                        {peekPlayer?.secretWord?.toUpperCase() ?? "NO TENÉS"}
-                                    </Text>
-                                </View>
-                                <View style={styles.peekActions}>
-                                    <Button label="Listo, tapar" size="md" onPress={closePeek} />
-                                </View>
-                            </>
-                        )}
-                    </Animated.View>
-                </View>
-            </Modal>
+            <Sheet visible={peekPlayer !== null} onDismiss={closePeek}>
+                {!peekConfirmed ? (
+                    <>
+                        <Text variant="label" tone="muted" center>
+                            Confirmá que sos
+                        </Text>
+                        <Text variant="title" center numberOfLines={2} adjustsFontSizeToFit style={styles.peekWho}>
+                            {peekPlayer?.name.toUpperCase()}
+                        </Text>
+                        {/* Antes esto decía "vas a ver su rol y su palabra": le
+                            anunciaba el premio a quien tocara el nombre de otro. */}
+                        <Text variant="small" tone="muted" center style={styles.peekWarn}>
+                            Si no sos vos, cancelá. La mesa te está viendo.
+                        </Text>
+                        <View style={styles.peekActions}>
+                            <Button
+                                label="Sí, soy yo"
+                                size="md"
+                                onPress={() => {
+                                    haptics.heavy();
+                                    setPeekConfirmed(true);
+                                }}
+                            />
+                            <Button label="Cancelar" size="md" variant="glass" onPress={closePeek} />
+                        </View>
+                    </>
+                ) : (
+                    <>
+                        {/*
+                         * Los dos roles comparten cromática y tamaño, y es el
+                         * mismo tratamiento que la carta de rol: pozo oscuro con
+                         * la palabra en violeta. Al infiltrado no le hace falta
+                         * que le repitan que lo es — lo que vino a buscar acá es
+                         * la palabra, y él no tiene.
+                         */}
+                        <Text variant="label" tone="muted" center>
+                            Tu palabra
+                        </Text>
+                        <View style={styles.peekWordWell}>
+                            <Text variant="title" tone="accent" center numberOfLines={1} adjustsFontSizeToFit>
+                                {peekPlayer?.secretWord?.toUpperCase() ?? "NO TENÉS"}
+                            </Text>
+                        </View>
+                        <View style={styles.peekActions}>
+                            <Button label="Listo, tapar" size="md" onPress={closePeek} />
+                        </View>
+                    </>
+                )}
+            </Sheet>
         </Screen>
     );
 }
@@ -324,24 +294,13 @@ const styles = StyleSheet.create({
 
     footer: { paddingTop: space.md, paddingBottom: space.xl },
 
-    scrim: { backgroundColor: colors.scrim },
-    peekCenter: { flex: 1, alignItems: "center", justifyContent: "center", padding: space.xl },
-    peekCard: {
-        width: "100%",
-        maxWidth: 400,
-        borderRadius: radius.xxl,
-        backgroundColor: "#15151F",
-        borderWidth: StyleSheet.hairlineWidth * 2,
-        borderColor: colors.hairlineStrong,
-        padding: space.xl,
-    },
     peekWho: { marginTop: space.sm },
     peekWarn: { marginTop: space.sm },
     peekWordWell: {
         marginTop: space.lg,
         borderRadius: radius.lg,
         overflow: "hidden",
-        backgroundColor: "#0C0C12",
+        backgroundColor: colors.well,
         paddingVertical: space.xl,
         paddingHorizontal: space.lg,
         alignItems: "center",

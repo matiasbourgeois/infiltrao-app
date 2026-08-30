@@ -51,7 +51,7 @@ export function DeckCard({ deck, wordCount, selected, onPress, width, height }: 
             style={[{ width, height }, styles.card, selected && elevation.glow, animated]}
         >
             <LinearGradient
-                colors={selected ? gradients.accentVivid : (["#1A1A26", "#101018"] as const)}
+                colors={selected ? gradients.accentVivid : gradients.dim}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 0.9, y: 1 }}
                 style={StyleSheet.absoluteFill}

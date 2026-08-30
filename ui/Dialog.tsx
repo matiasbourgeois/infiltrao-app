@@ -1,10 +1,9 @@
 import { createContext, ReactNode, useCallback, useContext, useMemo, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
-import { BlurView } from "expo-blur";
-import Animated, { FadeIn, FadeOut, ZoomIn, ZoomOut } from "react-native-reanimated";
+import { StyleSheet, View } from "react-native";
 import { Text } from "./Text";
 import { Button } from "./Button";
-import { colors, radius, space } from "../theme/tokens";
+import { Sheet } from "./Sheet";
+import { colors, space } from "../theme/tokens";
 import { useHaptics } from "../hooks/useHaptics";
 
 /**
@@ -107,76 +106,32 @@ function DialogHost({ request, onDismiss }: { request: DialogRequest | null; onD
     };
 
     return (
-        <Modal
-            visible
-            transparent
-            animationType="none"
-            // Sin esto, bajo edge-to-edge el velo no llega a cubrir las barras
-            // del sistema y se ve una franja clara arriba y abajo.
-            statusBarTranslucent
-            navigationBarTranslucent
-            onRequestClose={onDismiss}
-        >
-            <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={StyleSheet.absoluteFill}>
-                {/* En Android el blur real es caro; ahí el velo sólido alcanza. */}
-                {Platform.OS === "ios" ? (
-                    <BlurView intensity={28} tint="dark" style={StyleSheet.absoluteFill} />
-                ) : (
-                    <View style={[StyleSheet.absoluteFill, styles.androidScrim]} />
-                )}
-                <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss} accessibilityLabel="Cerrar" />
-            </Animated.View>
+        <Sheet visible onDismiss={onDismiss} accent={accent}>
+            <Text variant="heading" center>
+                {request.title}
+            </Text>
+            {request.message ? (
+                <Text variant="body" tone="muted" center style={styles.message}>
+                    {request.message}
+                </Text>
+            ) : null}
 
-            <View style={styles.center} pointerEvents="box-none">
-                <Animated.View
-                    entering={ZoomIn.springify().damping(18).mass(0.9)}
-                    exiting={ZoomOut.duration(140)}
-                    style={styles.card}
-                >
-                    <View style={[styles.accentBar, { backgroundColor: accent }]} />
-
-                    <View style={styles.body}>
-                        <Text variant="heading" center>
-                            {request.title}
-                        </Text>
-                        {request.message ? (
-                            <Text variant="body" tone="muted" center style={styles.message}>
-                                {request.message}
-                            </Text>
-                        ) : null}
-                    </View>
-
-                    <View style={styles.actions}>
-                        {request.actions.map((action, i) => (
-                            <Button
-                                key={action.label}
-                                label={action.label}
-                                size="md"
-                                variant={action.tone ?? (action.primary || i === request.actions.length - 1 ? "primary" : "glass")}
-                                onPress={() => run(action)}
-                            />
-                        ))}
-                    </View>
-                </Animated.View>
+            <View style={styles.actions}>
+                {request.actions.map((action, i) => (
+                    <Button
+                        key={action.label}
+                        label={action.label}
+                        size="md"
+                        variant={action.tone ?? (action.primary || i === request.actions.length - 1 ? "primary" : "glass")}
+                        onPress={() => run(action)}
+                    />
+                ))}
             </View>
-        </Modal>
+        </Sheet>
     );
 }
 
 const styles = StyleSheet.create({
-    androidScrim: { backgroundColor: colors.scrim },
-    center: { flex: 1, alignItems: "center", justifyContent: "center", padding: space.xl },
-    card: {
-        width: "100%",
-        maxWidth: 400,
-        borderRadius: radius.xxl,
-        backgroundColor: "#15151F",
-        borderWidth: StyleSheet.hairlineWidth * 2,
-        borderColor: colors.hairlineStrong,
-        overflow: "hidden",
-    },
-    accentBar: { height: 4, width: "100%" },
-    body: { paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.lg },
     message: { marginTop: space.sm },
-    actions: { paddingHorizontal: space.xl, paddingBottom: space.xl, gap: space.sm },
+    actions: { marginTop: space.xl, gap: space.sm },
 });

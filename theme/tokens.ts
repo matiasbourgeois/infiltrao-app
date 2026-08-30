@@ -50,6 +50,10 @@ export const colors = {
     bg: palette.void,
     bgRaised: palette.ink,
 
+    /** Superficies opacas, para lo que tiene que tapar el fondo. */
+    card: "#15151F",
+    well: "#0C0C12",
+
     /** Superficies de vidrio. Se apilan sobre el fondo, no lo reemplazan. */
     surface: "rgba(255, 255, 255, 0.045)",
     surfaceStrong: "rgba(255, 255, 255, 0.08)",
@@ -74,9 +78,11 @@ export const colors = {
     warnSoft: "rgba(251, 191, 36, 0.16)",
 
     good: palette.lime,
+    goodDeep: palette.limeDeep,
     goodSoft: "rgba(52, 211, 153, 0.16)",
 
     danger: palette.rose,
+    dangerDeep: palette.roseDeep,
     dangerSoft: "rgba(251, 113, 133, 0.16)",
 
     scrim: "rgba(4, 4, 8, 0.82)",
@@ -90,6 +96,8 @@ export const gradients = {
     good: ["#34D399", "#059669"] as const,
     danger: ["#FB7185", "#F43F5E"] as const,
     night: ["#12121C", "#08080C"] as const,
+    /** Tarjeta apagada: la de un mazo no elegido, o la carta tapada. */
+    dim: ["#1C1C2A", "#101018"] as const,
     // Brillo del vidrio. Más alto que esto y el texto más apagado deja de
     // pasar contraste sobre una tarjeta apoyada en el centro de una mancha.
     glass: ["rgba(255,255,255,0.05)", "rgba(255,255,255,0.015)"] as const,

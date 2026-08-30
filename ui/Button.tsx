@@ -32,8 +32,8 @@ const GLOW: Partial<Record<Variant, ViewStyle>> = {
 const BACKDROP: Partial<Record<Variant, string>> = {
     primary: colors.accentDeep,
     warn: colors.warnDeep,
-    good: "#059669",
-    danger: "#BE123C",
+    good: colors.goodDeep,
+    danger: colors.dangerDeep,
 };
 
 /** Los gradientes claros llevan texto oscuro; el vidrio, texto claro. */
