@@ -40,8 +40,8 @@ export const palette = {
 
     white: "#FFFFFF",
     mist: "#F4F4F7",
-    fog: "#A8A8B8",
-    smoke: "#8A8A9E",
+    fog: "#BFBFCE",
+    smoke: "#9E9EB2",
     shadow: "#3A3A48",
 } as const;
 
@@ -85,12 +85,14 @@ export const colors = {
 /** Gradientes. Siempre tuplas: LinearGradient exige al menos dos paradas. */
 export const gradients = {
     accent: ["#8B5CF6", "#6366F1"] as const,
-    accentVivid: ["#A78BFA", "#7C3AED"] as const,
+    accentVivid: ["#B49BFF", "#8B5CF6"] as const,
     warn: ["#FBBF24", "#F59E0B"] as const,
     good: ["#34D399", "#059669"] as const,
-    danger: ["#FB7185", "#E11D48"] as const,
+    danger: ["#FB7185", "#F43F5E"] as const,
     night: ["#12121C", "#08080C"] as const,
-    glass: ["rgba(255,255,255,0.09)", "rgba(255,255,255,0.02)"] as const,
+    // Brillo del vidrio. Más alto que esto y el texto más apagado deja de
+    // pasar contraste sobre una tarjeta apoyada en el centro de una mancha.
+    glass: ["rgba(255,255,255,0.05)", "rgba(255,255,255,0.015)"] as const,
 } as const;
 
 // ---------------------------------------------------------------- espacio
@@ -122,7 +124,6 @@ export const HIT_SIZE = 48;
 
 export const fonts = {
     regular: "Archivo_400Regular",
-    medium: "Archivo_500Medium",
     semibold: "Archivo_600SemiBold",
     bold: "Archivo_700Bold",
     black: "Archivo_900Black",
@@ -138,8 +139,10 @@ export const fonts = {
 export const type = {
     display: {
         fontFamily: fonts.black,
+        // La caja de línea de Archivo Black mide 1,088em y la Ó llega a 0,885em:
+        // con menos interlineado que eso, Android le corta la tilde por arriba.
         fontSize: 44,
-        lineHeight: 46,
+        lineHeight: 49,
         letterSpacing: -1.4,
     },
     title: {
@@ -187,7 +190,7 @@ export const type = {
     numeric: {
         fontFamily: fonts.black,
         fontSize: 76,
-        lineHeight: 80,
+        lineHeight: 84,
         letterSpacing: -3,
         fontVariant: ["tabular-nums"] as TextStyle["fontVariant"],
     },

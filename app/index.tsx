@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FlatList, StyleSheet, View, useWindowDimensions } from "react-native";
+import { FlatList, LayoutChangeEvent, StyleSheet, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import Animated, { FadeIn, FadeInDown, FadeInUp } from "react-native-reanimated";
 import BookOpen from "lucide-react-native/icons/book-open";
@@ -25,11 +25,23 @@ export default function Home() {
     const setDeck = useGameStore((s) => s.setDeck);
     const haptics = useHaptics();
 
-    const { width, height } = useWindowDimensions();
+    const { width } = useWindowDimensions();
     // Tope de ancho para que en tablet la tarjeta no mida media pantalla.
     const cardWidth = Math.min(width - space.xl * 3, 380);
-    const cardHeight = Math.min(height * 0.46, 430);
     const gutter = (width - cardWidth) / 2;
+
+    /**
+     * El alto sale de medir el carrusel, no de la pantalla.
+     *
+     * Calculándolo como una fracción de la altura total, en un teléfono de
+     * 360x800 con la barra de tres botones la tarjeta quedaba 26dp más alta que
+     * su contenedor y el carrusel le cortaba el pie — justo donde va la cantidad
+     * de palabras y el aviso de público.
+     */
+    const [carouselHeight, setCarouselHeight] = useState(0);
+    const onCarouselLayout = (e: LayoutChangeEvent) => setCarouselHeight(e.nativeEvent.layout.height);
+    // El margen deja lugar para que el resplandor de la elegida no se recorte.
+    const cardHeight = Math.max(240, Math.min(carouselHeight - space.xl * 2, 430));
 
     const decks = useMemo(() => [...INITIAL_DECKS, ...customDecks], [customDecks]);
     const [selectedId, setSelectedId] = useState<string | null>(decks[0]?.id ?? null);
@@ -109,20 +121,26 @@ export default function Home() {
                 )}
             </Animated.View>
 
-            <Animated.View entering={FadeInUp.delay(180).duration(motion.slow)} style={styles.carousel}>
+            <Animated.View
+                entering={FadeInUp.delay(180).duration(motion.slow)}
+                style={styles.carousel}
+                onLayout={onCarouselLayout}
+            >
+                {carouselHeight > 0 && (
                 <FlatList
                     horizontal
                     data={[...decks, null]}
                     keyExtractor={(item, i) => item?.id ?? `new-${i}`}
                     renderItem={renderItem}
                     showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ paddingHorizontal: gutter }}
+                    contentContainerStyle={{ paddingHorizontal: gutter, paddingVertical: space.xl }}
                     snapToInterval={cardWidth + space.lg}
                     decelerationRate="fast"
                     initialNumToRender={2}
                     windowSize={5}
                     removeClippedSubviews
                 />
+                )}
             </Animated.View>
 
             <Animated.View entering={FadeInUp.delay(240).duration(motion.slow)} style={styles.footer}>
@@ -156,9 +174,9 @@ const styles = StyleSheet.create({
     wordmark: { letterSpacing: -0.5 },
     headerActions: { flexDirection: "row", gap: space.sm },
     hero: { paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.lg },
-    heroLine: { fontSize: 40, lineHeight: 43 },
+    heroLine: { fontSize: 40, lineHeight: 44 },
     introLink: { alignSelf: "flex-start", marginTop: space.md, paddingHorizontal: 0 },
-    carousel: { flex: 1, justifyContent: "center" },
+    carousel: { flex: 1, justifyContent: "center", minHeight: 240 },
     footer: { paddingHorizontal: space.xl, paddingBottom: space.xl, gap: space.xs },
     decksLink: { alignSelf: "center", borderRadius: radius.pill },
 });

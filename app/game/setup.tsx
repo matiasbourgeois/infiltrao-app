@@ -24,6 +24,12 @@ import { DURATION_OPTIONS, duplicateNames, maxImpostorsFor, MAX_PLAYERS, MIN_PLA
 
 const PLAYER_OPTIONS = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
 
+/** Coma decimal, no punto: acá "1.5 min" se lee mal. */
+const formatDuration = (secs: number) => {
+    const mins = secs / 60;
+    return Number.isInteger(mins) ? `${mins} min` : `${String(mins).replace(".", ",")} min`;
+};
+
 export default function GameSetup() {
     const playerCount = useGameStore((s) => s.playerCount);
     const impostorCount = useGameStore((s) => s.impostorCount);
@@ -191,7 +197,7 @@ export default function GameSetup() {
                             {DURATION_OPTIONS.map((secs) => (
                                 <Choice
                                     key={secs}
-                                    label={secs < 60 ? `${secs}s` : `${secs / 60} min`}
+                                    label={formatDuration(secs)}
                                     selected={timerDuration === secs}
                                     onPress={() => setTimerDuration(secs)}
                                     style={styles.durationCell}
@@ -310,7 +316,7 @@ const styles = StyleSheet.create({
 
     grid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     gridCell: { width: "22.4%", aspectRatio: 1 },
-    durationCell: { width: "31.5%" },
+    durationCell: { width: "30.5%" },
     pair: { flexDirection: "row", gap: space.md },
     pairCell: { flex: 1, minHeight: 62 },
     note: { marginTop: space.md },

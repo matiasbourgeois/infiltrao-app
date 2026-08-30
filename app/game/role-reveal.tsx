@@ -253,9 +253,15 @@ function RoleCard({ isImpostor, secretWord }: { isImpostor: boolean; secretWord:
                     </View>
 
                     {/*
-                     * Alto fijo, no mínimo: los dos textos tienen largo distinto
-                     * y en algunos anchos caían en distinta cantidad de líneas,
-                     * así que la tarjeta cambiaba de alto según el rol.
+                     * El texto es el mismo para los dos roles, a propósito.
+                     *
+                     * Con textos distintos, aunque la caja tenga alto fijo, cada
+                     * uno caía en distinta cantidad de líneas según el ancho de
+                     * pantalla y el tamaño de fuente del sistema: la masa de
+                     * texto terminaba delatando el rol desde el otro lado de la
+                     * mesa. La regla que explica es la misma para todos, así que
+                     * no hace falta que difieran. Lo único que cambia entre una
+                     * carta y otra es la palabra de arriba.
                      */}
                     <View style={styles.roleNote}>
                         {/*
@@ -268,13 +274,12 @@ function RoleCard({ isImpostor, secretWord }: { isImpostor: boolean; secretWord:
                             variant="small"
                             tone="onAccent"
                             center
-                            numberOfLines={6}
+                            numberOfLines={5}
                             adjustsFontSizeToFit
                             maxFontSizeMultiplier={1.2}
                         >
-                            {isImpostor
-                                ? "Sos el Infiltrao: no sabés la palabra. Escuchá, disimulá y tratá de deducirla. Si te votan, podés arriesgarla y robarles la partida."
-                                : "Decí una palabra relacionada, pero no tan obvia. Si votan al Infiltrao, él todavía puede arriesgar la palabra y robarles la partida."}
+                            En tu turno decí una palabra relacionada con la clave, pero no tan obvia. Al
+                            Infiltrao que caiga le queda una última chance de arriesgarla.
                         </Text>
                     </View>
                 </View>
@@ -338,7 +343,7 @@ const styles = StyleSheet.create({
     role: {
         borderRadius: radius.xxl,
         overflow: "hidden",
-        minHeight: 380,
+        minHeight: 330,
         // El fondo define el contorno del que Android saca la sombra: sin
         // esto el resplandor sale cuadrado detrás de un borde redondeado.
         backgroundColor: colors.accentDeep,
@@ -363,7 +368,9 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         minHeight: 88,
     },
-    word: { fontSize: 32 },
+    // El interlineado va explícito: heredaba el de `title` (34), que para
+    // 32px queda por debajo de la caja de línea y corta las tildes.
+    word: { fontSize: 32, lineHeight: 36 },
     roleNote: {
         alignSelf: "stretch",
         marginTop: space.lg,

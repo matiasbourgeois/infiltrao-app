@@ -61,14 +61,16 @@ export default function DecksManager() {
                                 Todavía no creaste ninguno. Podés armar uno con los chistes internos del grupo — suele
                                 ser el mazo que más se juega.
                             </Text>
-                            <View style={styles.emptyAction}>
-                                <Button
-                                    label="Crear mi primer mazo"
-                                    size="md"
-                                    onPress={() => router.push("/decks/create")}
-                                />
-                            </View>
                         </Surface>
+                        {/* El botón va afuera: Surface recorta, y el resplandor
+                            se dibuja por fuera de la vista. */}
+                        <View style={styles.emptyAction}>
+                            <Button
+                                label="Crear mi primer mazo"
+                                size="md"
+                                onPress={() => router.push("/decks/create")}
+                            />
+                        </View>
                     </Animated.View>
                 ) : (
                     customDecks.map((deck, i) => (

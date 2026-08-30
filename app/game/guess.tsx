@@ -170,6 +170,6 @@ const styles = StyleSheet.create({
     },
     explain: { marginTop: space.sm, marginBottom: space.xl },
     input: { minHeight: 62 },
-    inputText: { fontSize: 20, textAlign: "center" },
+    inputText: { fontSize: 20, lineHeight: 26, textAlign: "center" },
     footer: { paddingBottom: space.xl },
 });

@@ -145,7 +145,7 @@ function VoteCard({
 
                 {selected && (
                     <View style={styles.check}>
-                        <Check size={14} color={colors.warn} />
+                        <Check size={14} color={colors.textOnAccent} />
                     </View>
                 )}
             </Pressable>

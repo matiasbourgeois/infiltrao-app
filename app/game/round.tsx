@@ -248,16 +248,13 @@ export default function GameRound() {
                                 <Text variant="label" tone="muted" center>
                                     Tu palabra
                                 </Text>
+                                {/* Mismo tratamiento que la carta de rol: pozo
+                                    oscuro con la palabra en violeta. Antes acá
+                                    estaba al revés y parecían dos apps. */}
                                 <View style={styles.peekWordWell}>
-                                    <LinearGradient
-                                        colors={gradients.accentVivid}
-                                        start={{ x: 0, y: 0 }}
-                                        end={{ x: 1, y: 1 }}
-                                        style={StyleSheet.absoluteFill}
-                                    />
                                     <Text
                                         variant="title"
-                                        tone="onAccent"
+                                        tone="accent"
                                         center
                                         numberOfLines={1}
                                         adjustsFontSizeToFit
@@ -344,6 +341,7 @@ const styles = StyleSheet.create({
         marginTop: space.lg,
         borderRadius: radius.lg,
         overflow: "hidden",
+        backgroundColor: "#0C0C12",
         paddingVertical: space.xl,
         paddingHorizontal: space.lg,
         alignItems: "center",
