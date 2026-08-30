@@ -21,6 +21,21 @@ const GLOW: Partial<Record<Variant, ViewStyle>> = {
     warn: elevation.glowWarn,
 };
 
+/**
+ * Fondo opaco por variante, debajo del gradiente.
+ *
+ * En Android la sombra se dibuja desde el contorno de la vista, y ese contorno
+ * sale del fondo: sin uno, el resplandor sale cuadrado detrás de un botón
+ * redondeado. Va por variante y no un color único para que el antialiasing del
+ * borde no deje un canto de otro color.
+ */
+const BACKDROP: Partial<Record<Variant, string>> = {
+    primary: colors.accentDeep,
+    warn: colors.warnDeep,
+    good: "#059669",
+    danger: "#BE123C",
+};
+
 /** Los gradientes claros llevan texto oscuro; el vidrio, texto claro. */
 const LABEL_TONE = {
     primary: "onAccent",
@@ -84,6 +99,7 @@ export function Button({
                 animated,
                 size === "lg" ? styles.lg : styles.md,
                 styles.base,
+                gradient ? { backgroundColor: BACKDROP[variant] } : undefined,
                 variant === "glass" && styles.glass,
                 variant === "quiet" && styles.quiet,
                 gradient ? GLOW[variant] : undefined,

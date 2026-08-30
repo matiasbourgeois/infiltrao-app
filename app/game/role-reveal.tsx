@@ -322,7 +322,14 @@ const styles = StyleSheet.create({
         backgroundColor: colors.surfaceStrong,
     },
 
-    role: { borderRadius: radius.xxl, overflow: "hidden", minHeight: 380 },
+    role: {
+        borderRadius: radius.xxl,
+        overflow: "hidden",
+        minHeight: 380,
+        // El fondo define el contorno del que Android saca la sombra: sin
+        // esto el resplandor sale cuadrado detrás de un borde redondeado.
+        backgroundColor: colors.accentDeep,
+    },
     roleBody: { padding: space.xl, alignItems: "center", justifyContent: "center", flex: 1 },
     roleIcon: {
         width: 72,

@@ -161,6 +161,10 @@ const styles = StyleSheet.create({
         aspectRatio: 0.86,
         borderRadius: radius.xl,
         overflow: "hidden",
+        // El fondo define el contorno del que Android saca la sombra: sin
+        // esto el resplandor sale cuadrado detrás de un borde redondeado.
+        // Cuando está elegida el gradiente ámbar la tapa; cuando no,
+        // este vidrio es lo que se ve.
         alignItems: "center",
         justifyContent: "center",
         padding: space.lg,

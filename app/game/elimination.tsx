@@ -148,6 +148,9 @@ const styles = StyleSheet.create({
         height: 78,
         borderRadius: radius.pill,
         overflow: "hidden",
+        // El fondo define el contorno del que Android saca la sombra: sin
+        // esto el resplandor sale cuadrado detrás de un borde redondeado.
+        backgroundColor: colors.accentDeep,
         alignItems: "center",
         justifyContent: "center",
     },

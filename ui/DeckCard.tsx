@@ -152,7 +152,13 @@ export function NewDeckCard({
 }
 
 const styles = StyleSheet.create({
-    card: { borderRadius: radius.xxl, overflow: "hidden" },
+    card: {
+        borderRadius: radius.xxl,
+        overflow: "hidden",
+        // El fondo define el contorno del que Android saca la sombra: sin
+        // esto el resplandor sale cuadrado detrás de un borde redondeado.
+        backgroundColor: colors.accentDeep,
+    },
     body: { flex: 1, padding: space.xl, justifyContent: "space-between" },
     iconWell: {
         width: 78,
