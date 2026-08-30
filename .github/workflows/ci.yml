@@ -22,8 +22,10 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
+      # `expo lint` se comía los errores: una regla que falla salía con código 0
+      # y sin imprimir nada. Va `eslint` directo.
       - name: Lint
-        run: npx expo lint
+        run: npx eslint . --max-warnings 0
 
       - name: Tests
         run: npx jest --ci
