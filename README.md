@@ -10,7 +10,7 @@ entienden acá.
 ## Cómo se juega
 
 1. Cada jugador mira su carta en privado. Los del Pueblo ven la palabra; el
-   Infiltrao ve que no tiene.
+   Infiltrao ve que le tocó ser el Infiltrao.
 2. Ronda de pistas: cada uno dice **una sola palabra** relacionada con la clave,
    sin repetir las que ya se dijeron.
 3. Se debate y se vota. El votado queda afuera y se revela su rol.
