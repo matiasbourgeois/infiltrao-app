@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef } from "react";
-import { Alert, BackHandler } from "react-native";
+import { BackHandler } from "react-native";
 import { router } from "expo-router";
 import { useGameStore } from "../store/useGameStore";
+import { useDialog } from "../ui/Dialog";
 import { GamePhase } from "../types/game";
 
 /**
- * Devuelve `true` si la pantalla se puede mostrar, y si no, manda a la home.
+ * Devuelve `true` si la pantalla se puede mostrar, y si no, saca de ahí.
  *
  * Sirve para dos cosas a la vez. Una: abrir una ruta de partida con un deep
  * link en frío dejaba una pantalla en blanco sin salida, porque no había
@@ -31,7 +32,7 @@ export function useGameGuard(allowed: GamePhase | GamePhase[]): boolean {
     useEffect(() => {
         if (validOnMount.current) return;
         // `replace` desde una ruta de juego reemplaza sólo la de arriba, así que
-        // dejaría [index, index] y el botón de atrás llevaría de la home a la
+        // dejaría dos veces la home y el botón de atrás llevaría de la home a la
         // home. `dismissAll` desarma el stack; si ya estamos en la raíz, no hay
         // nada que desarmar y `replace` alcanza.
         if (router.canGoBack()) router.dismissAll();
@@ -54,20 +55,20 @@ export function useGameGuard(allowed: GamePhase | GamePhase[]): boolean {
  */
 export function useAbandonGame() {
     const resetGame = useGameStore((s) => s.resetGame);
+    const dialog = useDialog();
 
     const abandon = useCallback(() => {
-        Alert.alert("¿Abandonar la partida?", "Se pierde la ronda en curso y vuelven al inicio.", [
-            { text: "Seguir jugando", style: "cancel" },
-            {
-                text: "Abandonar",
-                style: "destructive",
-                onPress: () => {
-                    router.dismissAll();
-                    resetGame();
-                },
+        dialog.confirm({
+            title: "¿Abandonar la partida?",
+            message: "Se pierde la ronda en curso y vuelven al inicio.",
+            confirmLabel: "Abandonar",
+            cancelLabel: "Seguir jugando",
+            onConfirm: () => {
+                router.dismissAll();
+                resetGame();
             },
-        ]);
-    }, [resetGame]);
+        });
+    }, [dialog, resetGame]);
 
     useEffect(() => {
         const subscription = BackHandler.addEventListener("hardwareBackPress", () => {

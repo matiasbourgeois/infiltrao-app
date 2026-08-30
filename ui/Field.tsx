@@ -1,4 +1,4 @@
-import { forwardRef, ReactNode } from "react";
+import { forwardRef, ReactNode, Ref } from "react";
 import {
     StyleSheet,
     TextInput,
@@ -20,15 +20,17 @@ export interface FieldProps extends TextInputProps {
     invalid?: boolean;
     containerStyle?: StyleProp<ViewStyle>;
     trailing?: ReactNode;
+    /** Para que el scroll sepa dónde está este campo y pueda traerlo a la vista. */
+    containerRef?: Ref<View>;
 }
 
 /** Campo de texto sobre vidrio. El borde se pone rojo si el valor no sirve. */
 export const Field = forwardRef<TextInput, FieldProps>(function Field(
-    { badge, invalid, containerStyle, trailing, style, ...rest },
+    { badge, invalid, containerStyle, trailing, style, containerRef, ...rest },
     ref
 ) {
     return (
-        <View style={[styles.field, invalid && styles.fieldInvalid, containerStyle]}>
+        <View ref={containerRef} style={[styles.field, invalid && styles.fieldInvalid, containerStyle]}>
             {badge ? (
                 <View style={styles.badge}>
                     <Text variant="small" tone="faint">

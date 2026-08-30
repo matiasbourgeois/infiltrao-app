@@ -20,6 +20,7 @@ import { Field } from "../../ui/Field";
 import { useDialog } from "../../ui/Dialog";
 import { colors, gradients, motion, radius, space } from "../../theme/tokens";
 import { useHaptics } from "../../hooks/useHaptics";
+import { useKeyboardAwareScroll } from "../../hooks/useKeyboardAwareScroll";
 import { DURATION_OPTIONS, duplicateNames, maxImpostorsFor, MAX_PLAYERS, MIN_PLAYERS } from "../../game/engine";
 
 const PLAYER_OPTIONS = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
@@ -46,6 +47,7 @@ export default function GameSetup() {
     const haptics = useHaptics();
     const dialog = useDialog();
     const insets = useSafeAreaInsets();
+    const { scrollRef, registerField, onFieldFocus, onScroll, keyboardPadding } = useKeyboardAwareScroll();
 
     // Se siembra desde el store: `resetGame` conserva los nombres a propósito,
     // pero antes esta pantalla los ignoraba y arrancaba siempre en blanco, así
@@ -116,9 +118,15 @@ export default function GameSetup() {
                 />
 
                 <ScrollView
+                    ref={scrollRef}
                     showsVerticalScrollIndicator={false}
-                    contentContainerStyle={styles.scroll}
+                    // El relleno de abajo crece con el teclado: sin eso, el
+                    // último campo no tiene a dónde desplazarse.
+                    contentContainerStyle={[styles.scroll, { paddingBottom: space.xxl + keyboardPadding }]}
                     keyboardShouldPersistTaps="handled"
+                    keyboardDismissMode="none"
+                    onScroll={onScroll}
+                    scrollEventThrottle={16}
                 >
                     <Animated.View entering={FadeInDown.duration(motion.base)}>
                         <View style={styles.deck}>
@@ -217,6 +225,8 @@ export default function GameSetup() {
                                     <Field
                                         key={i}
                                         badge={String(i + 1)}
+                                        containerRef={registerField(`name-${i}`)}
+                                        onFocus={onFieldFocus(`name-${i}`)}
                                         value={name}
                                         onChangeText={(text) =>
                                             setLocalNames((prev) => prev.map((n, j) => (j === i ? text : n)))

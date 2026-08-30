@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { AppState, Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { FadeIn, FadeInDown, FadeOut, ZoomIn } from "react-native-reanimated";
@@ -22,6 +22,7 @@ export default function RoleReveal() {
     useAbandonGame();
 
     const players = useGameStore((s) => s.players);
+    const revealOrder = useGameStore((s) => s.revealOrder);
     const currentPlayerIndex = useGameStore((s) => s.currentPlayerIndex);
     const nextPlayer = useGameStore((s) => s.nextPlayer);
     const haptics = useHaptics();
@@ -30,9 +31,32 @@ export default function RoleReveal() {
     // es él: si no, el que configuró la partida ya está mirando la carta.
     const [step, setStep] = useState<Step>("handoff");
 
+    /**
+     * Si la app pierde el foco con la carta destapada, se vuelve a tapar.
+     *
+     * Pasa todo el tiempo: se bloquea la pantalla sola, o alguien toca el botón
+     * de inicio sin querer. Al volver, el rol quedaba a la vista de quien
+     * agarrara el teléfono. Retrocede un solo paso, a la carta tapada, así el
+     * dueño la vuelve a destapar con un toque.
+     *
+     * Sólo aplica en este momento del juego: en el resto de las pantallas no hay
+     * nada oculto que proteger.
+     */
+    const stepRef = useRef(step);
+    stepRef.current = step;
+
+    useEffect(() => {
+        const subscription = AppState.addEventListener("change", (state) => {
+            if (state !== "active" && stepRef.current === "shown") setStep("hidden");
+        });
+        return () => subscription.remove();
+    }, []);
+
     if (!ready) return null;
 
-    const player = players[currentPlayerIndex];
+    // El índice recorre el orden sorteado, no la lista de nombres.
+    const playerId = revealOrder[currentPlayerIndex] ?? currentPlayerIndex;
+    const player = players.find((p) => p.id === playerId);
     if (!player) return null;
 
     const isLast = currentPlayerIndex >= players.length - 1;

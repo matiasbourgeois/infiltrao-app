@@ -11,6 +11,7 @@ import {
     recommendedDuration,
     recommendedImpostors,
     resolveGuess,
+    shuffle,
 } from "../game/engine";
 import { useDeckStore } from "./useDeckStore";
 import { useSettingsStore } from "./useSettingsStore";
@@ -34,6 +35,15 @@ interface GameState {
 
     // --- partida en curso ---
     players: Player[];
+    /**
+     * En qué orden se van pasando el celular para mirar la carta.
+     *
+     * Es azar aparte del reparto de roles. Si se revelara en el orden en que se
+     * cargaron los nombres, la vuelta sería siempre la misma y el primero de la
+     * lista arrancaría siempre; encima, quien cargó los nombres sabe de memoria
+     * a quién le toca cada turno.
+     */
+    revealOrder: number[];
     secretWord: string | null;
     gamePhase: GamePhase;
     currentPlayerIndex: number;
@@ -106,6 +116,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     impostorCountTouched: false,
 
     players: [],
+    revealOrder: [],
     secretWord: null,
     gamePhase: "config",
     currentPlayerIndex: 0,
@@ -181,6 +192,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
         set({
             players,
+            revealOrder: shuffle(players.map((p) => p.id)),
             lastImpostorIds: players.filter((p) => p.role === "Impostor").map((p) => p.id),
             secretWord: secret.text,
             gamePhase: "reveal",
@@ -257,6 +269,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         get().stopTimer();
         set((state) => ({
             players: [],
+            revealOrder: [],
             secretWord: null,
             gamePhase: "config",
             currentPlayerIndex: 0,

@@ -1,12 +1,12 @@
-import { useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { BackHandler, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import Check from "lucide-react-native/icons/check";
 import User from "lucide-react-native/icons/user";
 import { useGameStore } from "../../store/useGameStore";
-import { useAbandonGame, useGameGuard } from "../../hooks/useGameGuard";
+import { useGameGuard } from "../../hooks/useGameGuard";
 import { useHaptics } from "../../hooks/useHaptics";
 import { Screen, Header } from "../../ui/Screen";
 import { Text } from "../../ui/Text";
@@ -18,7 +18,6 @@ import { Player } from "../../types/game";
 
 export default function GameVote() {
     const ready = useGameGuard("playing");
-    useAbandonGame();
 
     const players = useGameStore((s) => s.players);
     const roundNumber = useGameStore((s) => s.roundNumber);
@@ -26,9 +25,20 @@ export default function GameVote() {
     const haptics = useHaptics();
 
     const [selectedId, setSelectedId] = useState<number | null>(null);
+
     // La navegación es diferida, así que el botón sigue vivo un commit más y un
     // segundo voto volvería a sumar el punto de la partida.
     const voted = useRef(false);
+
+    // Acá el botón de atrás vuelve a la ronda en vez de ofrecer abandonar: es
+    // un paso del juego, no una salida.
+    useEffect(() => {
+        const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+            router.replace("/game/round");
+            return true;
+        });
+        return () => subscription.remove();
+    }, []);
 
     if (!ready) return null;
 
@@ -47,7 +57,22 @@ export default function GameVote() {
 
     return (
         <Screen>
-            <Header title="Votación" eyebrow={roundNumber > 1 ? `Ronda ${roundNumber}` : "¿Quién es el Infiltrao?"} />
+            {/*
+             * Se puede volver a la ronda.
+             *
+             * Antes esto era un callejón sin salida: el que tocaba "ir a votar"
+             * por error se llevaba puesta la partida, porque desde acá sólo se
+             * salía votando. El cronómetro sigue corriendo mientras tanto, así
+             * que volver no cuesta nada.
+             */}
+            <Header
+                title="Votación"
+                eyebrow={roundNumber > 1 ? `Ronda ${roundNumber}` : "¿Quién es el Infiltrao?"}
+                onBack={() => {
+                    haptics.light();
+                    router.replace("/game/round");
+                }}
+            />
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
                 <Animated.View entering={FadeInDown.duration(motion.base)}>

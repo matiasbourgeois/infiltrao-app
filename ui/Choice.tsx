@@ -1,4 +1,3 @@
-import { ReactNode } from "react";
 import { Pressable, StyleSheet, View, ViewStyle, StyleProp } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";

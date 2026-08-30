@@ -1,4 +1,5 @@
 import React from "react";
+import { AppState } from "react-native";
 import renderer, { act } from "react-test-renderer";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useGameStore } from "../store/useGameStore";
@@ -210,3 +211,127 @@ describe("la guarda de fase", () => {
         act(() => tree.unmount());
     });
 });
+
+/** Busca el control pulsable que lleva ese `accessibilityLabel`. */
+function findByLabel(tree: renderer.ReactTestRenderer, label: string) {
+    const hits = tree.root.findAll(
+        (node) => node.props?.accessibilityLabel === label && typeof node.props?.onPress === "function",
+        { deep: false }
+    );
+    if (hits.length === 0) throw new Error(`No hay ningún control con la etiqueta "${label}"`);
+    return hits[0];
+}
+
+/** ¿Existe un control con esa etiqueta? */
+function hasLabel(tree: renderer.ReactTestRenderer, label: string) {
+    return tree.root.findAll((node) => node.props?.accessibilityLabel === label, { deep: false }).length > 0;
+}
+
+/**
+ * Simula que la app se va a segundo plano.
+ *
+ * `AppState.emit` no existe con el mock de jest-expo, así que se intercepta el
+ * alta del listener y se lo llama a mano.
+ */
+function backgroundTheApp() {
+    for (const call of appStateListeners) call("background");
+}
+
+let appStateListeners: ((state: string) => void)[] = [];
+
+beforeEach(() => {
+    appStateListeners = [];
+    jest.spyOn(AppState, "addEventListener").mockImplementation((type, handler) => {
+        if (type === "change") appStateListeners.push(handler as (state: string) => void);
+        return { remove: jest.fn() } as never;
+    });
+});
+
+/** Deja fijo el orden del sorteo para poder afirmar quién va primero. */
+function forceRevealOrder(order: number[]) {
+    useGameStore.setState({ revealOrder: order, currentPlayerIndex: 0 });
+}
+
+/** El jugador al que le toca leer ahora. */
+function currentRevealName() {
+    const { players, revealOrder, currentPlayerIndex } = useGameStore.getState();
+    return players.find((p) => p.id === revealOrder[currentPlayerIndex])!.name;
+}
+
+/** Todo el texto que la pantalla puso en pantalla, en un solo string. */
+function textOf(tree: renderer.ReactTestRenderer): string {
+    const out: string[] = [];
+    const walk = (node: renderer.ReactTestRendererJSON | string | null) => {
+        if (node === null) return;
+        if (typeof node === "string") return void out.push(node);
+        node.children?.forEach(walk);
+    };
+    walk(tree.toJSON() as renderer.ReactTestRendererJSON);
+    return out.join(" ");
+}
+
+describe("la votación tiene vuelta atrás", () => {
+    it("el botón de volver lleva a la ronda sin votar", () => {
+        // Alguien tocó "ir a votar" por error y la pantalla no tenía salida: la
+        // única forma de irse era votando, y eso eliminaba a un jugador.
+        seedGame("playing");
+        const tree = render(Vote);
+
+        act(() => findByLabel(tree, "Volver").props.onPress());
+
+        expect(mockRouter.replace).toHaveBeenCalledWith("/game/round");
+        // Y nadie quedó afuera por haber vuelto.
+        expect(useGameStore.getState().players.some((p) => p.eliminated)).toBe(false);
+        act(() => tree.unmount());
+    });
+});
+
+describe("la revelación de roles", () => {
+    it("sigue el orden sorteado y no el de la lista de nombres", () => {
+        seedGame("reveal");
+        // Cami primero: si la pantalla usara el índice como posición en la lista,
+        // mostraría a Ana.
+        const cami = useGameStore.getState().players.find((p) => p.name === "Cami")!;
+        forceRevealOrder([cami.id, 0, 1, 3, 4]);
+
+        const tree = render(RoleReveal);
+        expect(textOf(tree)).toContain("CAMI");
+        act(() => tree.unmount());
+    });
+
+    it("vuelve a tapar la carta si la app pasa a segundo plano", () => {
+        // Se bloquea la pantalla sola, o alguien toca el botón de inicio: al
+        // volver, el rol quedaba a la vista de quien agarrara el teléfono.
+        seedGame("reveal");
+        forceRevealOrder([0, 1, 2, 3, 4]);
+        const tree = render(RoleReveal);
+
+        act(() => findByLabel(tree, `Soy ${currentRevealName()}`).props.onPress());
+        act(() => findByLabel(tree, "Revelar mi rol").props.onPress());
+        expect(textOf(tree)).toContain("Tu palabra clave");
+
+        act(() => backgroundTheApp());
+
+        expect(textOf(tree)).not.toContain("Tu palabra clave");
+        expect(hasLabel(tree, "Revelar mi rol")).toBe(true);
+        act(() => tree.unmount());
+    });
+
+    it("no retrocede si la carta ya estaba tapada", () => {
+        // Sólo hay algo que proteger cuando el rol está a la vista; si no, mandar
+        // al jugador de vuelta al traspaso sería castigarlo por nada.
+        seedGame("reveal");
+        forceRevealOrder([0, 1, 2, 3, 4]);
+        const tree = render(RoleReveal);
+
+        const name = currentRevealName();
+        act(() => backgroundTheApp());
+
+        // Sigue en el traspaso, esperando que el jugador confirme que es él. Si
+        // el paso atrás fuera incondicional, acá ya estaría la carta tapada.
+        expect(hasLabel(tree, `Soy ${name}`)).toBe(true);
+        expect(hasLabel(tree, "Revelar mi rol")).toBe(false);
+        act(() => tree.unmount());
+    });
+});
+

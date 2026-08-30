@@ -24,6 +24,32 @@ module.exports = defineConfig([
              * vía la declaración wildcard en types/lucide-icons.d.ts.
              */
             "import/no-unresolved": ["error", { ignore: ["^lucide-react-native/icons/"] }],
+
+            /**
+             * Nada de cuadros de diálogo del sistema.
+             *
+             * `Alert.alert` dibuja el diálogo blanco de Material, con la
+             * tipografía de Google, en el medio de una app negra con tipografía
+             * propia — y justo en los momentos que más importan: abandonar la
+             * partida, borrar un mazo, pasar sin arriesgar. Lo mismo el toast de
+             * Android. El reemplazo es `useDialog()` de ui/Dialog.
+             *
+             * Va como regla y no como grep en un test porque ya se me escapó una
+             * vez: en el rediseño busqué a mano sólo en `app/` y en `ui/`, y
+             * quedó vivo en `hooks/`.
+             */
+            "no-restricted-imports": [
+                "error",
+                {
+                    paths: [
+                        {
+                            name: "react-native",
+                            importNames: ["Alert", "ToastAndroid"],
+                            message: "Usá useDialog() de ui/Dialog: los diálogos del sistema rompen el diseño.",
+                        },
+                    ],
+                },
+            ],
         },
     },
 ]);

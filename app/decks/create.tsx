@@ -18,6 +18,7 @@ import { Field, Toggle } from "../../ui/Field";
 import { useDialog } from "../../ui/Dialog";
 import { colors, motion, radius, space } from "../../theme/tokens";
 import { useHaptics } from "../../hooks/useHaptics";
+import { useKeyboardAwareScroll } from "../../hooks/useKeyboardAwareScroll";
 import { Word } from "../../types/game";
 
 const MIN_WORDS = 5;
@@ -52,6 +53,7 @@ export default function CreateDeck() {
     const haptics = useHaptics();
     const dialog = useDialog();
     const insets = useSafeAreaInsets();
+    const { scrollRef, registerField, onFieldFocus, onScroll, keyboardPadding } = useKeyboardAwareScroll();
 
     const editing = useMemo(() => customDecks.find((d) => d.id === id), [customDecks, id]);
 
@@ -147,9 +149,14 @@ export default function CreateDeck() {
                 />
 
                 <ScrollView
+                    ref={scrollRef}
                     showsVerticalScrollIndicator={false}
-                    contentContainerStyle={styles.scroll}
+                    // El relleno de abajo crece con el teclado: sin eso, el
+                    // último campo no tiene a dónde desplazarse.
+                    contentContainerStyle={[styles.scroll, { paddingBottom: space.xxl + keyboardPadding }]}
                     keyboardShouldPersistTaps="handled"
+                    onScroll={onScroll}
+                    scrollEventThrottle={16}
                 >
                     <Animated.View entering={FadeInDown.duration(motion.base)}>
                         <Surface>
@@ -232,6 +239,8 @@ export default function CreateDeck() {
                             <Field
                                 key={row.key}
                                 badge={String(i + 1)}
+                                containerRef={registerField(row.key)}
+                                onFocus={onFieldFocus(row.key)}
                                 value={row.text}
                                 onChangeText={(text) =>
                                     setRows((prev) => prev.map((r) => (r.key === row.key ? { ...r, text } : r)))

@@ -255,6 +255,47 @@ describe("reparto", () => {
 
 // ============================================================ ciclo completo
 
+describe("orden en que se lee el rol", () => {
+    it("recorre a todos los jugadores una sola vez", () => {
+        newGame(8, 2);
+        const { revealOrder, players } = useGameStore.getState();
+        expect([...revealOrder].sort((a, b) => a - b)).toEqual(players.map((p) => p.id).sort((a, b) => a - b));
+    });
+
+    it("no sigue el orden en que se cargaron los nombres", () => {
+        // El teléfono va girando por la mesa, así que si el orden fuera el de la
+        // lista, el primero en leer sería siempre el primero que se anotó — y
+        // con eso, quién arranca la ronda de pistas deja de ser sorpresa.
+        //
+        // Se prueba muchas veces porque una permutación al azar puede salir
+        // igual a la original: con 8 jugadores eso pasa una vez cada 40.320, y
+        // pedir que *alguna* de 40 partidas mezcle vuelve el fallo imposible en
+        // la práctica si el barajado funciona.
+        const orders = Array.from({ length: 40 }, () => {
+            newGame(8, 2);
+            return useGameStore.getState().revealOrder.join(",");
+        });
+        const identity = useGameStore.getState().players.map((p) => p.id).sort((a, b) => a - b).join(",");
+        expect(orders.some((order) => order !== identity)).toBe(true);
+    });
+
+    it("baraja de nuevo en cada partida", () => {
+        const orders = new Set(
+            Array.from({ length: 40 }, () => {
+                newGame(8, 2);
+                return useGameStore.getState().revealOrder.join(",");
+            })
+        );
+        expect(orders.size).toBeGreaterThan(1);
+    });
+
+    it("queda vacío al abandonar, para no filtrar nada a la pantalla siguiente", () => {
+        newGame(6, 1);
+        useGameStore.getState().resetGame();
+        expect(useGameStore.getState().revealOrder).toEqual([]);
+    });
+});
+
 describe("ciclo de la partida", () => {
     it("una partida de 5 con 1 infiltrao: el Pueblo lo caza", () => {
         newGame(5, 1);

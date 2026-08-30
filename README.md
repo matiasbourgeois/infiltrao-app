@@ -82,7 +82,23 @@ tamaño nuevo necesita `lineHeight >= 1.10 * fontSize` o Android corta las tilde
 
 Los diálogos son propios, no `Alert.alert`. El cuadro nativo de Android aparece
 blanco, con la tipografía del sistema, en el medio de una app oscura — y sale
-justo en los momentos que más importan.
+justo en los momentos que más importan. Una regla de ESLint prohíbe importar
+`Alert` y `ToastAndroid`: buscarlos a mano ya falló una vez.
+
+## El secreto
+
+Todo el juego pasa en un solo teléfono que va girando por la mesa, así que la
+app es la única que puede cuidar lo que no tiene que verse.
+
+- **El orden en que se lee el rol se sortea.** Si siguiera la lista de nombres,
+  el primero en leer sería siempre el primero que se anotó.
+- **Entre jugador y jugador hay una pantalla de traspaso.** Sin eso, la carta
+  del que viene aparece mientras el anterior todavía tiene el celular en la mano.
+- **Si la app pasa a segundo plano con la carta destapada, se vuelve a tapar.**
+  Se bloquea la pantalla sola todo el tiempo, y al volver el rol quedaba a la
+  vista de quien agarrara el teléfono. Retrocede un solo paso, no más.
+- **Las dos cartas son idénticas en color, forma, ícono y masa de texto.** Desde
+  el otro lado de la mesa no se lee el texto, se lee la forma.
 
 ## Editar los mazos
 
