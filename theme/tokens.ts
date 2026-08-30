@@ -41,7 +41,7 @@ export const palette = {
     white: "#FFFFFF",
     mist: "#F4F4F7",
     fog: "#A8A8B8",
-    smoke: "#6E6E82",
+    smoke: "#8A8A9E",
     shadow: "#3A3A48",
 } as const;
 
