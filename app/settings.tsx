@@ -14,6 +14,7 @@ import { useGameStore } from "../store/useGameStore";
 import { Screen, Header } from "../ui/Screen";
 import { Text } from "../ui/Text";
 import { Surface } from "../ui/Surface";
+import { Button } from "../ui/Button";
 import { Divider, Row, Toggle } from "../ui/Field";
 import { useDialog } from "../ui/Dialog";
 import { colors, motion, space } from "../theme/tokens";
@@ -130,16 +131,12 @@ export default function Settings() {
                     <Text variant="label" tone="faint" center>
                         Infiltrao v{version}
                     </Text>
-                    <Text
-                        variant="small"
-                        tone="faint"
-                        center
-                        style={styles.link}
+                    <Button
+                        label="Código fuente"
+                        variant="quiet"
+                        size="md"
                         onPress={() => Linking.openURL(SHARE_URL).catch(() => {})}
-                        accessibilityRole="link"
-                    >
-                        Código fuente
-                    </Text>
+                    />
                 </Animated.View>
             </ScrollView>
         </Screen>
@@ -165,5 +162,4 @@ const styles = StyleSheet.create({
     groupTitle: { marginBottom: space.md, marginLeft: space.xs },
     groupBody: { paddingHorizontal: space.lg },
     footer: { alignItems: "center", marginTop: space.lg, gap: space.sm },
-    link: { paddingVertical: space.sm, paddingHorizontal: space.lg },
 });
