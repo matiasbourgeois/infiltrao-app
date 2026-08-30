@@ -92,13 +92,23 @@ app es la única que puede cuidar lo que no tiene que verse.
 
 - **El orden en que se lee el rol se sortea.** Si siguiera la lista de nombres,
   el primero en leer sería siempre el primero que se anotó.
-- **Entre jugador y jugador hay una pantalla de traspaso.** Sin eso, la carta
-  del que viene aparece mientras el anterior todavía tiene el celular en la mano.
+- **La carta se destapa con un solo toque.** El traspaso lo cierra el jugador
+  anterior cuando toca "pasar el celu"; pedir además un "soy yo" era pedir lo
+  mismo dos veces.
 - **Si la app pasa a segundo plano con la carta destapada, se vuelve a tapar.**
   Se bloquea la pantalla sola todo el tiempo, y al volver el rol quedaba a la
   vista de quien agarrara el teléfono. Retrocede un solo paso, no más.
 - **Las dos cartas son idénticas en color, forma, ícono y masa de texto.** Desde
-  el otro lado de la mesa no se lee el texto, se lee la forma.
+  el otro lado de la mesa no se lee el texto, se lee la forma. Lo único que
+  cambia es el panel del medio: la palabra, o "SOS EL INFILTRAO".
+- **Con la carta tapada, el rol no está montado.** Las dos caras conviven para
+  poder girar, pero una cara invisible la lee igual un lector de pantalla.
+
+`ui/RevealCard.tsx` es donde vive todo eso, y es también donde se gasta casi
+todo el presupuesto de efectos del juego: el lector de huella late, barre y hace
+ping mientras espera, y al desbloquearse la carta gira sobre su eje con un
+destello que la cruza. Es el momento que hay que hacer sentir; el resto de la
+app es deliberadamente quieta.
 
 ## Editar los mazos
 

@@ -252,11 +252,6 @@ function forceRevealOrder(order: number[]) {
     useGameStore.setState({ revealOrder: order, currentPlayerIndex: 0 });
 }
 
-/** El jugador al que le toca leer ahora. */
-function currentRevealName() {
-    const { players, revealOrder, currentPlayerIndex } = useGameStore.getState();
-    return players.find((p) => p.id === revealOrder[currentPlayerIndex])!.name;
-}
 
 /** Todo el texto que la pantalla puso en pantalla, en un solo string. */
 function textOf(tree: renderer.ReactTestRenderer): string {
@@ -299,38 +294,91 @@ describe("la revelación de roles", () => {
         act(() => tree.unmount());
     });
 
-    it("vuelve a tapar la carta si la app pasa a segundo plano", () => {
-        // Se bloquea la pantalla sola, o alguien toca el botón de inicio: al
-        // volver, el rol quedaba a la vista de quien agarrara el teléfono.
+    it("se destapa con un solo toque", () => {
+        // Antes había dos pasos: confirmar "soy yo" y después destapar. El
+        // traspaso ya lo cierra el jugador anterior cuando pasa el celular.
         seedGame("reveal");
         forceRevealOrder([0, 1, 2, 3, 4]);
         const tree = render(RoleReveal);
 
-        act(() => findByLabel(tree, `Soy ${currentRevealName()}`).props.onPress());
         act(() => findByLabel(tree, "Revelar mi rol").props.onPress());
-        expect(textOf(tree)).toContain("Tu palabra clave");
 
-        act(() => backgroundTheApp());
-
-        expect(textOf(tree)).not.toContain("Tu palabra clave");
-        expect(hasLabel(tree, "Revelar mi rol")).toBe(true);
+        expect(textOf(tree)).toContain("Esto te tocó");
         act(() => tree.unmount());
     });
 
-    it("no retrocede si la carta ya estaba tapada", () => {
-        // Sólo hay algo que proteger cuando el rol está a la vista; si no, mandar
-        // al jugador de vuelta al traspaso sería castigarlo por nada.
+    it("al Infiltrao le dice que es el Infiltrao", () => {
+        // Antes leía "NO TENÉS", que dice lo que te falta pero no quién sos.
+        seedGame("reveal");
+        const impostor = useGameStore.getState().players.find((p) => p.role === "Impostor")!;
+        forceRevealOrder([impostor.id, 0, 1, 2, 3]);
+        const tree = render(RoleReveal);
+
+        act(() => findByLabel(tree, "Revelar mi rol").props.onPress());
+
+        expect(textOf(tree)).toContain("SOS EL INFILTRAO");
+        expect(textOf(tree)).not.toContain("NO TENÉS");
+        act(() => tree.unmount());
+    });
+
+    it("al del Pueblo le muestra la palabra", () => {
+        seedGame("reveal");
+        const civil = useGameStore.getState().players.find((p) => p.role === "Civil")!;
+        forceRevealOrder([civil.id, 0, 1, 2, 3]);
+        const tree = render(RoleReveal);
+
+        act(() => findByLabel(tree, "Revelar mi rol").props.onPress());
+
+        expect(textOf(tree)).toContain(civil.secretWord!.toUpperCase());
+        expect(textOf(tree)).not.toContain("SOS EL INFILTRAO");
+        act(() => tree.unmount());
+    });
+
+    it("con la carta tapada, el rol no está ni escondido en la pantalla", () => {
+        // Las dos caras conviven para poder girar. Si la de atrás quedara
+        // montada mientras la carta está tapada, un lector de pantalla la
+        // leería igual y contaría el secreto solo.
         seedGame("reveal");
         forceRevealOrder([0, 1, 2, 3, 4]);
         const tree = render(RoleReveal);
 
-        const name = currentRevealName();
+        expect(textOf(tree)).not.toContain("Esto te tocó");
+        act(() => tree.unmount());
+    });
+
+    it("vuelve a tapar la carta si la app pasa a segundo plano", () => {
+        // Se bloquea la pantalla sola, o alguien toca el botón de inicio: al
+        // volver, el rol quedaba a la vista de quien agarrara el teléfono.
+        jest.useFakeTimers();
+        seedGame("reveal");
+        forceRevealOrder([0, 1, 2, 3, 4]);
+        const tree = render(RoleReveal);
+
+        act(() => findByLabel(tree, "Revelar mi rol").props.onPress());
+        expect(textOf(tree)).toContain("Esto te tocó");
+
+        act(() => backgroundTheApp());
+        // La cara se desmonta recién cuando la carta terminó de cerrarse.
+        act(() => jest.advanceTimersByTime(600));
+
+        expect(textOf(tree)).not.toContain("Esto te tocó");
+        expect(hasLabel(tree, "Revelar mi rol")).toBe(true);
+        act(() => tree.unmount());
+        jest.useRealTimers();
+    });
+
+    it("si ya estaba tapada, sigue tapada", () => {
+        // No es que se atajen los dos casos por separado: con la carta tapada,
+        // taparla otra vez no hace nada. Queda escrito para que el día que
+        // vuelva a haber un paso intermedio no se lo lleve puesto.
+        seedGame("reveal");
+        forceRevealOrder([0, 1, 2, 3, 4]);
+        const tree = render(RoleReveal);
+
         act(() => backgroundTheApp());
 
-        // Sigue en el traspaso, esperando que el jugador confirme que es él. Si
-        // el paso atrás fuera incondicional, acá ya estaría la carta tapada.
-        expect(hasLabel(tree, `Soy ${name}`)).toBe(true);
-        expect(hasLabel(tree, "Revelar mi rol")).toBe(false);
+        expect(hasLabel(tree, "Revelar mi rol")).toBe(true);
+        expect(textOf(tree)).not.toContain("Esto te tocó");
         act(() => tree.unmount());
     });
 });
